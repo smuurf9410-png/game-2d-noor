@@ -1,0 +1,2372 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b1116">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ما تبقّى من نور — What Remains of Light</title>
+<meta name="claude:search" content="A narrative 2D mobile game about a girl rowing a ferry of memory lanterns across a fog sea. The player rows by swiping, explores painted memories, solves short puzzles and makes choices that lead to four endings. Arabic and English, all art and music generated in code, with a moody painterly look like an indie story game.">
+
+<style>
+:root{--gold:#f3c77a;--ink:#0b1116;--glass:rgba(10,14,20,.62);--line:rgba(243,199,122,.35);
+--ar:"Noto Naskh Arabic","Amiri","Scheherazade New","Traditional Arabic","Geeza Pro","Segoe UI","Tahoma",serif;
+--en:"Iowan Old Style","Palatino Linotype","Palatino","Book Antiqua","Georgia",serif;}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#05080b;overflow:hidden;overscroll-behavior:none;touch-action:none;
+-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;color:#f4efe6}
+body{font-family:var(--ar)}
+body.en{font-family:var(--en)}
+canvas#c{position:fixed;inset:0;display:block;touch-action:none}
+#ui{position:fixed;inset:0;pointer-events:none;
+padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.hide{display:none!important}
+.fade{transition:opacity .6s ease}
+/* dialogue */
+#dlgcatch{position:fixed;inset:0;pointer-events:auto}
+#dlg{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);
+width:min(92vw,720px);background:linear-gradient(180deg,rgba(12,16,22,.78),rgba(8,10,14,.86));
+border:1px solid var(--line);border-radius:18px;padding:16px 20px 18px;
+box-shadow:0 10px 40px rgba(0,0,0,.45),inset 0 0 30px rgba(243,199,122,.05);
+backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transition:opacity .35s ease,transform .35s ease}
+#dlg.show{opacity:1}
+#dname{font-size:15px;letter-spacing:.02em;margin-bottom:6px;color:var(--gold);opacity:.95}
+#dtext{font-size:clamp(17px,4.4vw,22px);line-height:1.75;min-height:1.7em}
+body.en #dtext{line-height:1.55}
+#dtext .w{opacity:0;display:inline-block;transform:translateY(5px);filter:blur(3px);animation:win .5s forwards}
+@keyframes win{to{opacity:1;transform:none;filter:none}}
+#dnext{position:absolute;bottom:8px;inset-inline-end:16px;width:10px;height:10px;border-radius:50%;
+background:var(--gold);opacity:0;box-shadow:0 0 12px var(--gold)}
+#dlg.ready #dnext{animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{opacity:.15;transform:scale(.7)}50%{opacity:.9;transform:scale(1)}}
+#dlg.narr{background:transparent;border-color:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;text-align:center}
+#dlg.narr #dtext{font-style:italic;text-shadow:0 2px 12px #000,0 0 2px #000}
+/* whisper */
+#whisper{position:absolute;top:calc(13% + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(90vw,640px);text-align:center}
+.wh{font-size:clamp(16px,4.2vw,21px);line-height:1.7;opacity:0;transition:opacity 1.2s ease;
+text-shadow:0 2px 14px rgba(0,0,0,.9),0 0 3px rgba(0,0,0,.8);margin:6px 0}
+.wh.show{opacity:1}
+.wh .who{color:var(--gold);font-size:.8em;display:block;opacity:.85}
+/* center card */
+#card{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;opacity:0;transition:opacity 1.4s ease;padding:24px}
+#card.show{opacity:1}
+#card .k{font-size:14px;letter-spacing:.35em;color:var(--gold);opacity:.8;margin-bottom:14px}
+#card .t{font-size:clamp(26px,7vw,46px);line-height:1.4;text-shadow:0 0 30px rgba(243,199,122,.25)}
+#card .s{font-size:clamp(16px,4.2vw,22px);opacity:.8;margin-top:16px;line-height:1.8;max-width:640px;font-style:italic}
+/* hint */
+#hint{position:absolute;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);
+padding:9px 18px;border-radius:999px;background:rgba(8,10,14,.55);border:1px solid rgba(255,255,255,.12);
+font-size:clamp(14px,3.8vw,17px);opacity:0;transition:opacity .6s;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+#hint.show{opacity:.92}
+/* buttons */
+.btn{pointer-events:auto;display:block;width:100%;margin:10px 0;padding:14px 18px;border-radius:14px;
+border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.015));
+color:#f6efe3;font:inherit;font-size:clamp(17px,4.6vw,20px);cursor:pointer;transition:transform .15s,background .3s,border-color .3s}
+.btn:active{transform:scale(.97)}
+.btn:hover{border-color:rgba(243,199,122,.7);background:rgba(243,199,122,.08)}
+.btn.small{display:inline-block;width:auto;padding:9px 16px;font-size:15px;margin:6px}
+.btn[disabled]{opacity:.35;pointer-events:none}
+/* menu */
+#menu{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:9vh;opacity:0;transition:opacity 1.2s}
+#menu.show{opacity:1}
+#menu .title{font-size:clamp(38px,11vw,72px);line-height:1.2;text-align:center;text-shadow:0 0 40px rgba(243,199,122,.35),0 4px 20px #000;margin-bottom:4px}
+#menu .sub{font-family:var(--en);letter-spacing:.42em;font-size:clamp(11px,2.8vw,14px);color:var(--gold);opacity:.85;margin-bottom:34px;text-align:center}
+body.en #menu .sub{font-family:var(--ar);letter-spacing:.1em;font-size:clamp(13px,3.4vw,16px)}
+#menu .col{width:min(78vw,340px)}
+#menu .row{display:flex;justify-content:center;flex-wrap:wrap;margin-top:8px}
+#menu .foot{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));font-size:12px;opacity:.45;text-align:center;padding:0 12px}
+/* panels */
+.panel{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(3,5,8,.72);
+backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:auto;opacity:0;transition:opacity .4s}
+.panel.show{opacity:1}
+.panel .box{width:min(88vw,420px);max-height:86vh;overflow:auto;padding:22px;border-radius:20px;border:1px solid var(--line);background:rgba(10,13,18,.8)}
+.panel h2{margin:0 0 14px;font-weight:normal;color:var(--gold);text-align:center;font-size:24px}
+.end{padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.08);margin:8px 0}
+.end b{display:block;font-weight:normal;color:var(--gold);font-size:18px}
+.end span{opacity:.7;font-size:14px;line-height:1.6}
+.end.locked b{color:#777}
+#pbtn{position:absolute;top:calc(12px + env(safe-area-inset-top));inset-inline-end:calc(12px + env(safe-area-inset-right));width:44px;height:44px;border-radius:50%;
+pointer-events:auto;border:1px solid rgba(255,255,255,.18);background:rgba(8,10,14,.35);color:#eee;font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.75}
+#choice{position:absolute;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(86vw,380px)}
+#toast{position:absolute;top:calc(16px + env(safe-area-inset-top));left:50%;transform:translateX(-50%) translateY(-20px);padding:10px 18px;border-radius:12px;
+background:rgba(10,13,18,.75);border:1px solid var(--line);font-size:15px;opacity:0;transition:all .6s;max-width:90vw;text-align:center;line-height:1.7}
+#toast.show{opacity:1;transform:translateX(-50%)}
+#tapstart{position:absolute;bottom:18%;left:0;right:0;text-align:center;font-size:18px;opacity:0;transition:opacity 1s;letter-spacing:.06em}
+#tapstart.show{opacity:.85;animation:breathe 2.6s ease-in-out infinite}
+@keyframes breathe{0%,100%{opacity:.35}50%{opacity:.95}}
+#rot{display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <div id="whisper"></div>
+  <div id="card"><div class="k"></div><div class="t"></div><div class="s"></div></div>
+  <div id="hint"></div>
+  <div id="dlgcatch" class="hide"></div>
+  <div id="dlg"><div id="dname"></div><div id="dtext"></div><div id="dnext"></div></div>
+  <div id="choice"></div>
+  <div id="tapstart"></div>
+  <div id="menu" class="hide">
+    <div class="title" id="mtitle"></div>
+    <div class="sub" id="msub"></div>
+    <div class="col">
+      <button class="btn" id="bcont"></button>
+      <button class="btn" id="bnew"></button>
+      <button class="btn" id="bend"></button>
+      <div class="row">
+        <button class="btn small" id="blang"></button>
+        <button class="btn small" id="bsnd"></button>
+      </div>
+    </div>
+    <div class="foot" id="mfoot"></div>
+  </div>
+  <div id="gallery" class="panel hide"><div class="box"><h2 id="gtitle"></h2><div id="glist"></div><button class="btn" id="gclose"></button></div></div>
+  <div id="pause" class="panel hide"><div class="box"><h2 id="ptitle"></h2>
+    <button class="btn" id="presume"></button>
+    <button class="btn" id="plang"></button>
+    <button class="btn" id="psnd"></button>
+    <button class="btn" id="pmenu"></button></div></div>
+  <div id="confirm" class="panel hide"><div class="box"><h2 id="ctitle"></h2><p id="ctext" style="text-align:center;opacity:.8;line-height:1.7"></p>
+    <button class="btn" id="cyes"></button><button class="btn" id="cno"></button></div></div>
+  <button id="pbtn" class="hide" aria-label="pause">❚❚</button>
+  <div id="toast"></div>
+</div>
+<script>
+'use strict';
+/* =====================================================================
+   ما تبقّى من نور — What Remains of Light
+   Core: math, canvas, palette, particles, lighting, audio, save, input, UI
+   ===================================================================== */
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
+const pick = a => a[(Math.random() * a.length) | 0];
+const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
+const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
+function seeded(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hex(h) { h = h.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; }
+const rgba = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+
+/* ---------- canvas & virtual resolution ---------- */
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1, S = 1, VW = 0, VH = 0;
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  S = Math.min(H / 720, W / 420);
+  VW = W / S; VH = H / S;
+  vignetteDirty = true;
+  if (scene && scene.resize) scene.resize();
+}
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 200));
+
+/* ---------- palette / mood ---------- */
+const MOODS = {
+  fog:    { top: '#1b2530', bot: '#7a8a93', sea: '#141e26', seaHi: '#5a6d78', fog: '#b7c2c7', ink: '#0a1015', acc: '#ffb45a', sun: '#dfe8ec', dark: .18 },
+  dawn:   { top: '#33233a', bot: '#f0a36a', sea: '#2a2433', seaHi: '#c08068', fog: '#f2c9a0', ink: '#1b1218', acc: '#ffc566', sun: '#ffe2b0', dark: .05 },
+  bakery: { top: '#2a1d2c', bot: '#d98a58', sea: '#2a1f26', seaHi: '#a06048', fog: '#f0c090', ink: '#170e12', acc: '#ffb54d', sun: '#ffd79a', dark: .32 },
+  stars:  { top: '#05061a', bot: '#2c2460', sea: '#0a0c22', seaHi: '#3f3f86', fog: '#6e6aa8', ink: '#04040e', acc: '#bcd8ff', sun: '#e8f0ff', dark: .35 },
+  wind:   { top: '#4a83a6', bot: '#efe2a6', sea: '#2c5560', seaHi: '#9fc3b0', fog: '#f3ecc8', ink: '#1e3326', acc: '#ffcf5a', sun: '#fff3c4', dark: 0 },
+  bruise: { top: '#12080f', bot: '#5c2236', sea: '#140a12', seaHi: '#6a3042', fog: '#7a4a5a', ink: '#070306', acc: '#ff6a55', sun: '#ffb0a0', dark: .42 },
+  teal:   { top: '#051a20', bot: '#2b6a70', sea: '#06161b', seaHi: '#3a8088', fog: '#8fc0c0', ink: '#020a0c', acc: '#e4fbff', sun: '#e4fbff', dark: .4 },
+  home:   { top: '#3e2522', bot: '#eab088', sea: '#3a2a28', seaHi: '#c99078', fog: '#f6d6b8', ink: '#22120f', acc: '#ffd28a', sun: '#fff0d0', dark: .08 },
+  storm:  { top: '#060a12', bot: '#263544', sea: '#0a1018', seaHi: '#4a6478', fog: '#5a6a7a', ink: '#020407', acc: '#ffb45a', sun: '#a0b0c0', dark: .36 },
+  shore:  { top: '#1c2140', bot: '#d9a3a0', sea: '#1a1d33', seaHi: '#8f86a8', fog: '#e0c8d0', ink: '#0c0d1a', acc: '#fff0c4', sun: '#fff4dc', dark: .12 },
+  end:    { top: '#6f9ac6', bot: '#ffd9b0', sea: '#4a6a8a', seaHi: '#e8d6c0', fog: '#fff0dc', ink: '#2a3040', acc: '#fff1c4', sun: '#fffbe8', dark: 0 },
+  patch:  { top: '#0e0814', bot: '#3a2244', sea: '#0c0610', seaHi: '#5a3a6a', fog: '#6a4a7a', ink: '#05020a', acc: '#d9a0ff', sun: '#e0c0ff', dark: .45 },
+  black:  { top: '#000000', bot: '#05070a', sea: '#000000', seaHi: '#10151a', fog: '#202830', ink: '#000000', acc: '#ffb45a', sun: '#ffffff', dark: .6 },
+};
+const PKEYS = ['top', 'bot', 'sea', 'seaHi', 'fog', 'ink', 'acc', 'sun'];
+const P = {}, PF = {}, PT_ = {};
+let moodT = 1, moodDur = 1, moodName = 'fog';
+for (const k of PKEYS) { P[k] = hex(MOODS.fog[k]); } P.dark = MOODS.fog.dark;
+function setMood(name, dur = 2.5) {
+  const m = MOODS[name]; if (!m) return; moodName = name;
+  for (const k of PKEYS) { PF[k] = P[k].slice(); PT_[k] = hex(m[k]); }
+  PF.dark = P.dark; PT_.dark = m.dark; moodT = 0; moodDur = Math.max(.001, dur);
+}
+function updMood(dt) {
+  if (moodT >= 1) return;
+  moodT = Math.min(1, moodT + dt / moodDur); const e = ease(moodT);
+  for (const k of PKEYS) P[k] = mix(PF[k], PT_[k], e);
+  P.dark = lerp(PF.dark, PT_.dark, e);
+}
+const C = (k, a = 1) => rgba(P[k], a);
+
+/* ---------- glow sprites ---------- */
+const spriteCache = new Map();
+function glowSprite(col) {
+  const key = (col[0] | 0) + ',' + (col[1] | 0) + ',' + (col[2] | 0);
+  let s = spriteCache.get(key);
+  if (s) return s;
+  if (spriteCache.size > 160) spriteCache.clear();
+  s = document.createElement('canvas'); s.width = s.height = 64;
+  const g = s.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, rgba(col, 1)); gr.addColorStop(.25, rgba(col, .55)); gr.addColorStop(.6, rgba(col, .14)); gr.addColorStop(1, rgba(col, 0));
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); spriteCache.set(key, s); return s;
+}
+function glow(x, y, r, col, a = 1) {
+  if (a <= 0.003 || r <= 0) return;
+  const o = ctx.globalCompositeOperation, ga = ctx.globalAlpha;
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, a) * ga;
+  ctx.drawImage(glowSprite(col), x - r, y - r, r * 2, r * 2);
+  ctx.globalCompositeOperation = o; ctx.globalAlpha = ga;
+}
+
+/* ---------- particles (pooled) ---------- */
+const PT = [];
+const PMAX = 700;
+const pool = [];
+function emit(o) {
+  if (PT.length >= PMAX) return null;
+  const p = pool.pop() || {};
+  p.x = 0; p.y = 0; p.vx = 0; p.vy = 0; p.life = 1; p.max = 1; p.size = 2; p.col = [255, 200, 120]; p.a = 1;
+  p.add = true; p.g = 0; p.drag = 0; p.type = 'dot'; p.rot = 0; p.sp = 0; p.world = false; p.wob = 0; p.ph = Math.random() * TAU;
+  Object.assign(p, o); if (o.life !== undefined && o.max === undefined) p.max = o.life;
+  PT.push(p); return p;
+}
+function updParticles(dt) {
+  for (let i = PT.length - 1; i >= 0; i--) {
+    const p = PT[i]; p.life -= dt;
+    if (p.life <= 0) { PT[i] = PT[PT.length - 1]; PT.pop(); pool.push(p); continue; }
+    p.vy += p.g * dt; if (p.drag) { const d = Math.exp(-p.drag * dt); p.vx *= d; p.vy *= d; }
+    p.x += (p.vx + (p.wob ? Math.sin(TIME * 2 + p.ph) * p.wob : 0)) * dt; p.y += p.vy * dt; p.rot += p.sp * dt;
+  }
+}
+function drawParticles(ox = 0, oy = 0) {
+  for (const p of PT) {
+    const k = p.life / p.max, x = p.x - (p.world ? ox : 0), y = p.y - (p.world ? oy : 0);
+    const fa = p.a * Math.min(1, k * 3) * Math.min(1, (1 - k) * 8 + .2);
+    if (p.type === 'glow') glow(x, y, p.size * (0.6 + k * 0.6), p.col, fa);
+    else if (p.type === 'rain') { ctx.strokeStyle = rgba(p.col, fa * .5); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - p.vx * .03, y - p.vy * .03); ctx.stroke(); }
+    else if (p.type === 'leaf') { ctx.save(); ctx.translate(x, y); ctx.rotate(p.rot); ctx.fillStyle = rgba(p.col, fa); ctx.beginPath(); ctx.ellipse(0, 0, p.size, p.size * .45, 0, 0, TAU); ctx.fill(); ctx.restore(); }
+    else if (p.type === 'ring') { ctx.strokeStyle = rgba(p.col, fa * .7); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(x, y, p.size * (1.6 - k), p.size * (1.6 - k) * .3, 0, 0, TAU); ctx.stroke(); }
+    else if (p.type === 'drop') { ctx.fillStyle = rgba(p.col, fa); ctx.fillRect(x - p.size / 2, y - p.size / 2, p.size, p.size); }
+    else { if (p.add) glow(x, y, p.size * 3, p.col, fa * .6); ctx.fillStyle = rgba(p.col, fa); ctx.beginPath(); ctx.arc(x, y, p.size * .5, 0, TAU); ctx.fill(); }
+  }
+}
+function clearParticles() { while (PT.length) pool.push(PT.pop()); }
+
+/* ---------- light layer (darkness with holes) ---------- */
+const Light = {
+  c: document.createElement('canvas'), list: [],
+  add(x, y, r, a = 1) { this.list.push(x, y, r, a); },
+  render(dark, col) {
+    const L = this.list;
+    if (dark <= .01) { L.length = 0; return; }
+    const c = this.c, w = Math.ceil(W / 2), h = Math.ceil(H / 2);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0);
+    x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, w, h);
+    x.fillStyle = rgba(col, dark); x.fillRect(0, 0, w, h);
+    x.globalCompositeOperation = 'destination-out';
+    const k = S / 2, spr = glowSprite([0, 0, 0]);
+    for (let i = 0; i < L.length; i += 4) {
+      const r = L[i + 2] * k; x.globalAlpha = clamp(L[i + 3], 0, 1);
+      x.drawImage(spr, L[i] * k - r, L[i + 1] * k - r, r * 2, r * 2);
+    }
+    x.globalAlpha = 1;
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(c, 0, 0, cv.width, cv.height); ctx.restore();
+    L.length = 0;
+  }
+};
+
+/* ---------- vignette ---------- */
+let vignetteDirty = true; const vig = document.createElement('canvas');
+function drawVignette(a = 1) {
+  if (vignetteDirty) {
+    vig.width = 256; vig.height = 256; const g = vig.getContext('2d');
+    const gr = g.createRadialGradient(128, 128, 60, 128, 128, 182);
+    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.75)');
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 256); vignetteDirty = false;
+  }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = a; ctx.drawImage(vig, 0, 0, cv.width, cv.height); ctx.restore();
+}
+
+/* ---------- camera shake / flash / fade ---------- */
+let shakeAmt = 0, flashA = 0, flashCol = [255, 255, 255];
+function shake(a) { shakeAmt = Math.max(shakeAmt, a); }
+function flash(a = .8, col = [255, 255, 255]) { flashA = Math.max(flashA, a); flashCol = col; }
+const Fade = { a: 1, to: 1, sp: 1, col: [0, 0, 0] };
+function fadeTo(a, t = 1, col) { if (col) Fade.col = col; Fade.to = a; Fade.sp = Math.abs(Fade.to - Fade.a) / Math.max(.01, t); return until(() => Math.abs(Fade.a - Fade.to) < .001); }
+const fadeOut = (t = 1, col = [0, 0, 0]) => fadeTo(1, t, col);
+const fadeIn = (t = 1) => fadeTo(0, t);
+
+/* ---------- async story timing (abortable) ---------- */
+let RUN = 0; const ABORT = { abort: true }; const waiters = [];
+let TIME = 0;
+function wait(s) { const run = RUN; return new Promise((res, rej) => waiters.push({ t: s, res, rej, run })); }
+function until(fn) { const run = RUN; return new Promise((res, rej) => waiters.push({ fn, res, rej, run })); }
+function updWaiters(dt) {
+  for (let i = waiters.length - 1; i >= 0; i--) {
+    const w = waiters[i];
+    if (w.run !== RUN) { waiters.splice(i, 1); w.rej(ABORT); continue; }
+    let ok = false;
+    try { ok = w.fn ? w.fn() : (w.t -= dt) <= 0; } catch (e) { console.error(e); ok = true; }
+    if (ok) { waiters.splice(i, 1); w.res(); }
+  }
+}
+function guard() { }
+
+/* ---------- save ---------- */
+const SAVE_KEY = 'whatRemainsOfLight_v1';
+const Save = {
+  d: null,
+  load() {
+    try { this.d = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { this.d = null; }
+    if (!this.d || typeof this.d !== 'object') this.d = {};
+    const d = this.d;
+    d.lang = d.lang === 'en' ? 'en' : 'ar'; if (d.sound === undefined) d.sound = true;
+    d.endings = Array.isArray(d.endings) ? d.endings : []; d.boatsEver = Array.isArray(d.boatsEver) ? d.boatsEver : [];
+    if (d.run && typeof d.run !== 'object') d.run = null;
+    return d;
+  },
+  write() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.d)); } catch (e) { } },
+  newRun() { this.d.run = { ch: 0, cp: 0, sparks: {}, returned: {}, boats: [], plays: (this.d.endings.length) }; this.write(); return this.d.run; },
+};
+Save.load();
+let LANG = Save.d.lang;
+const tr = x => x == null ? '' : typeof x === 'string' ? x : (LANG === 'ar' ? x[0] : (x[1] || x[0]));
+
+/* ---------- audio (Web Audio, all generated) ---------- */
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+const MUSIC = {
+  fog:    { ch: [[50, 57, 62, 65], [46, 53, 58, 62], [48, 55, 60, 64], [45, 52, 57, 60]], sc: [62, 64, 65, 67, 69, 72, 74], dur: 9, cut: 700, mel: .35, wave: 'sawtooth' },
+  dawn:   { ch: [[53, 60, 65, 69], [48, 55, 64, 67], [50, 57, 62, 65], [46, 53, 62, 65]], sc: [65, 67, 69, 72, 74, 77, 79], dur: 8, cut: 1100, mel: .6, wave: 'triangle' },
+  bakery: { ch: [[53, 60, 64, 69], [50, 57, 62, 65], [46, 53, 58, 62], [48, 55, 60, 64]], sc: [65, 67, 69, 72, 74, 76], dur: 7, cut: 1200, mel: .7, wave: 'triangle' },
+  stars:  { ch: [[48, 55, 62, 66, 71], [50, 57, 62, 66, 69], [47, 54, 59, 62, 66], [45, 52, 59, 64, 66]], sc: [66, 67, 69, 71, 74, 76, 78, 83], dur: 10, cut: 900, mel: .5, wave: 'sine' },
+  wind:   { ch: [[55, 62, 67, 71], [52, 59, 64, 67], [48, 55, 64, 67], [50, 57, 62, 66]], sc: [67, 69, 71, 74, 76, 79, 81], dur: 6, cut: 1500, mel: .85, wave: 'triangle' },
+  bruise: { ch: [[49, 56, 61, 64], [48, 55, 61, 63], [46, 53, 58, 61], [47, 54, 57, 62]], sc: [61, 62, 65, 66, 68], dur: 9, cut: 520, mel: .2, wave: 'sawtooth' },
+  teal:   { ch: [[45, 52, 57, 60, 64], [41, 48, 57, 60], [43, 50, 55, 59, 62], [40, 47, 55, 59]], sc: [64, 67, 69, 71, 72, 76], dur: 9, cut: 800, mel: .45, wave: 'sawtooth' },
+  home:   { ch: [[51, 58, 63, 67], [44, 51, 60, 63], [46, 53, 58, 62], [48, 55, 63, 67]], sc: [63, 65, 67, 70, 72, 75], dur: 8, cut: 1000, mel: .55, wave: 'triangle' },
+  storm:  { ch: [[38, 45, 50, 53], [36, 43, 50, 51], [34, 41, 50, 53], [33, 40, 45, 52]], sc: [57, 58, 62, 65], dur: 6, cut: 420, mel: .15, wave: 'sawtooth' },
+  shore:  { ch: [[48, 55, 60, 64, 67], [53, 60, 65, 69], [45, 52, 60, 64], [50, 57, 62, 67]], sc: [67, 69, 72, 74, 76, 79, 84], dur: 9, cut: 1000, mel: .45, wave: 'triangle' },
+  end:    { ch: [[48, 55, 60, 64, 67], [53, 60, 65, 69, 72], [45, 52, 60, 64, 69], [50, 57, 62, 67, 71]], sc: [72, 74, 76, 79, 81, 84], dur: 8, cut: 1300, mel: .6, wave: 'triangle' },
+  patch:  { ch: [[49, 55, 60, 63], [47, 54, 59, 62], [50, 56, 61, 65], [46, 53, 59, 62]], sc: [60, 61, 63, 66, 67, 71], dur: 9, cut: 650, mel: .5, wave: 'sawtooth' },
+  silent: null,
+};
+const AU = {
+  c: null, mus: null, musName: 'silent', nextChord: 0, ci: 0, nextNote: 0, inten: .5,
+  init() {
+    if (this.c) { if (this.c.state === 'suspended') this.c.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    let c; try { c = this.c = new AC(); } catch (e) { return; }
+    this.master = c.createGain(); this.master.gain.value = Save.d.sound ? .9 : 0;
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3;
+    this.master.connect(comp); comp.connect(c.destination);
+    this.verb = c.createConvolver(); this.verb.buffer = this.impulse(3.4, 2.6);
+    const vo = c.createGain(); vo.gain.value = .55; this.verb.connect(vo); vo.connect(this.master);
+    this.music = c.createGain(); this.music.gain.value = .38; this.music.connect(this.master);
+    const mv = c.createGain(); mv.gain.value = .9; this.music.connect(mv); mv.connect(this.verb);
+    this.sfx = c.createGain(); this.sfx.gain.value = .75; this.sfx.connect(this.master);
+    const sv = c.createGain(); sv.gain.value = .4; this.sfx.connect(sv); sv.connect(this.verb);
+    this.amb = c.createGain(); this.amb.gain.value = .55; this.amb.connect(this.master);
+    this.noiseB = this.makeNoise(3);
+    this.ocean = this.noiseChain('lowpass', 420, .7, .0); this.oceanLfo(this.ocean);
+    this.wind = this.noiseChain('bandpass', 650, .8, 0); this.windLfo(this.wind);
+    this.rain = this.noiseChain('highpass', 2600, .5, 0);
+    this.fire = this.noiseChain('bandpass', 2400, 3, 0);
+    this.nextChord = c.currentTime + .2; this.nextNote = c.currentTime + 2;
+    if (this._amb) this.setAmb(this._amb, .1);
+  },
+  impulse(dur, decay) {
+    const c = this.c, len = (c.sampleRate * dur) | 0, b = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay); }
+    return b;
+  },
+  makeNoise(s) {
+    const c = this.c, len = (c.sampleRate * s) | 0, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
+    let last = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + .02 * w) / 1.02; d[i] = w * .5 + last * 3; }
+    return b;
+  },
+  noiseChain(type, f, q, g) {
+    const c = this.c, src = c.createBufferSource(); src.buffer = this.noiseB; src.loop = true;
+    const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+    const gn = c.createGain(); gn.gain.value = g; src.connect(fl); fl.connect(gn); gn.connect(this.amb); src.start();
+    return { src, fl, gn };
+  },
+  oceanLfo(o) { const c = this.c, l = c.createOscillator(), lg = c.createGain(); l.frequency.value = .09; lg.gain.value = 160; l.connect(lg); lg.connect(o.fl.frequency); l.start(); },
+  windLfo(o) { const c = this.c, l = c.createOscillator(), lg = c.createGain(); l.frequency.value = .13; lg.gain.value = 380; l.connect(lg); lg.connect(o.fl.frequency); l.start(); },
+  setAmb(a, t = 2) {
+    this._amb = Object.assign(this._amb || {}, a); if (!this.c) return;
+    const now = this.c.currentTime;
+    for (const k of ['ocean', 'wind', 'rain', 'fire']) if (a[k] !== undefined) { const g = this[k].gn.gain; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(a[k], now + t); }
+  },
+  setMusic(name, inten) { this.musName = name; this.mus = MUSIC[name] || null; if (inten !== undefined) this.inten = inten; if (this.c && this.mus && this.nextChord > this.c.currentTime + 1.2) this.nextChord = this.c.currentTime + .8; },
+  musicVol(v, t = 2) { if (!this.c) return; const g = this.music.gain, now = this.c.currentTime; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(v, now + t); },
+  tick() {
+    const c = this.c; if (!c || !this.mus) return;
+    const t = c.currentTime, m = this.mus;
+    if (t > this.nextChord - .3) {
+      const start = Math.max(this.nextChord, t + .05), chord = m.ch[this.ci % m.ch.length]; this.ci++;
+      for (const n of chord) this.pad(n, start, m.dur + 3, m.wave, m.cut);
+      this.pad(chord[0] - 12, start, m.dur + 3, 'sine', 300, .5);
+      this.nextChord = start + m.dur;
+    }
+    if (t > this.nextNote - .2) {
+      const start = Math.max(this.nextNote, t + .05);
+      if (Math.random() < m.mel * (.5 + this.inten * .7)) this.pluck(pick(m.sc) + (Math.random() < .2 ? 12 : 0), start, .11 + this.inten * .06);
+      this.nextNote = start + pick([.5, .75, 1, 1, 1.5, 2]) * (1.4 - this.inten * .5);
+    }
+  },
+  pad(n, t, dur, wave, cut, vol = 1) {
+    const c = this.c, g = c.createGain(), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut; f.Q.value = .6;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.045 * vol, t + 2.6); g.gain.setValueAtTime(.045 * vol, t + dur - 3); g.gain.linearRampToValueAtTime(0, t + dur);
+    f.connect(g); g.connect(this.music);
+    for (const d of [-6, 6]) { const o = c.createOscillator(); o.type = wave; o.frequency.value = mtof(n); o.detune.value = d; o.connect(f); o.start(t); o.stop(t + dur + .1); }
+  },
+  pluck(n, t, vol = .12, dest) {
+    const c = this.c, o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain();
+    o.type = 'sine'; o2.type = 'triangle'; o.frequency.value = mtof(n); o2.frequency.value = mtof(n) * 2;
+    const g2 = c.createGain(); g2.gain.value = .25; o2.connect(g2); g2.connect(g); o.connect(g);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0005, t + 2.4);
+    g.connect(dest || this.music); o.start(t); o2.start(t); o.stop(t + 2.5); o2.stop(t + 2.5);
+  },
+  noiseHit(type, f, q, vol, dur, f2) {
+    const c = this.c; if (!c) return; const t = c.currentTime, s = c.createBufferSource(); s.buffer = this.noiseB;
+    const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f, t); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur); fl.Q.value = q;
+    const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+    s.connect(fl); fl.connect(g); g.connect(this.sfx); s.start(t, Math.random() * 2); s.stop(t + dur + .05);
+  },
+  tone(f, dur, vol, type = 'sine', f2, delay = 0) {
+    const c = this.c; if (!c) return; const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain(); o.type = type;
+    o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .015); g.gain.exponentialRampToValueAtTime(.0006, t + dur);
+    o.connect(g); g.connect(this.sfx); o.start(t); o.stop(t + dur + .05);
+  },
+  // ---- sfx library ----
+  sfxPlay(name, p = 0) {
+    const c = this.c; if (!c) return;
+    switch (name) {
+      case 'splash': this.noiseHit('bandpass', 1400 + rnd(400), 1.2, .32, .55, 500); this.noiseHit('lowpass', 500, .5, .15, .8); break;
+      case 'oar': this.tone(90 + rnd(20), .25, .06, 'triangle', 70); break;
+      case 'tap': this.tone(880 + rnd(60), .12, .05, 'sine', 660); break;
+      case 'drop': this.tone(1200 + rnd(300), .18, .07, 'sine', 400); break;
+      case 'chime': this.pluck(p || 76, c.currentTime + .01, .14, this.sfx); break;
+      case 'spark': this.tone(900, .7, .07, 'sine', 2400); this.tone(1800, .9, .04, 'sine', 3600, .08); this.pluck(84, c.currentTime + .05, .06, this.sfx); break;
+      case 'take': for (let i = 0; i < 4; i++) this.pluck([72, 76, 79, 84][i], c.currentTime + i * .07, .08, this.sfx); this.tone(220, 1.2, .05, 'sine', 110); break;
+      case 'free': for (let i = 0; i < 5; i++) this.pluck([79, 76, 74, 72, 67][i] + 5, c.currentTime + i * .11, .07, this.sfx); break;
+      case 'whoosh': this.noiseHit('bandpass', 300, 1, .25, .8, 2400); break;
+      case 'thunder': this.noiseHit('lowpass', 180, .4, .7, 3.2, 60); this.noiseHit('lowpass', 900, .3, .3, .6, 200); break;
+      case 'wave': this.noiseHit('lowpass', 900, .5, .55, 1.8, 200); break;
+      case 'brace': this.tone(70, .5, .25, 'sine', 45); this.noiseHit('lowpass', 600, .5, .25, 1, 150); break;
+      case 'heart': this.tone(58, .22, .35, 'sine', 40); this.tone(54, .26, .28, 'sine', 38, .2); break;
+      case 'hum': for (let i = 0; i < 3; i++) this.tone(mtof([57, 64, 69][i]), 2.2, .035, 'triangle', undefined, i * .05); break;
+      case 'voices': for (let i = 0; i < 7; i++) { const f = mtof(48 + ((Math.random() * 24) | 0)); this.tone(f, 2.5 + rnd(2), .03, 'sawtooth', f * (Math.random() < .5 ? .96 : 1.04), rnd(.6)); } break;
+      case 'knead': this.noiseHit('lowpass', 300, .6, .3, .3, 120); this.tone(120, .18, .1, 'sine', 70); break;
+      case 'miss': this.tone(200, .25, .06, 'triangle', 150); break;
+      case 'win': for (let i = 0; i < 6; i++) this.pluck([72, 76, 79, 83, 84, 88][i], c.currentTime + i * .09, .09, this.sfx); break;
+      case 'line': this.pluck(p || 79, c.currentTime + .01, .08, this.sfx); break;
+      case 'click': this.tone(600, .08, .07, 'square', 300); this.noiseHit('highpass', 3000, .5, .05, .08); break;
+      case 'page': this.noiseHit('highpass', 2000, .4, .12, .35, 5000); break;
+      case 'step': this.noiseHit('lowpass', 500 + rnd(200), .6, .05, .12); break;
+      case 'ignite': this.noiseHit('bandpass', 800, .6, .4, 1.2, 3000); this.tone(110, 2, .1, 'sawtooth', 220); break;
+      case 'boat': for (let i = 0; i < 3; i++) this.pluck([84, 88, 91][i], c.currentTime + i * .12, .07, this.sfx); break;
+      case 'gull': this.tone(1500, .35, .03, 'triangle', 1100); this.tone(1600, .3, .025, 'triangle', 1200, .3); break;
+    }
+  },
+  setOn(on) { Save.d.sound = on; Save.write(); if (this.c) { const g = this.master.gain; g.cancelScheduledValues(this.c.currentTime); g.setTargetAtTime(on ? .9 : 0, this.c.currentTime, .1); } },
+};
+const sfx = (n, p) => AU.sfxPlay(n, p);
+
+/* ---------- UI (DOM) ---------- */
+const $ = id => document.getElementById(id);
+const UI = { dlg: $('dlg'), dname: $('dname'), dtext: $('dtext'), catch: $('dlgcatch'), whisper: $('whisper'), card: $('card'), hint: $('hint'), choice: $('choice'), toast: $('toast'), pbtn: $('pbtn') };
+const SPEAKERS = {
+  nour: [['نور', 'Nour'], '#f3c77a'], mother: [['أمّي', 'Mama'], '#9cc7ff'], lantern: [['الفانوس', 'The Lantern'], '#d9a0ff'],
+  saleem: [['سليم', 'Saleem'], '#ffb066'], huda: [['هدى', 'Huda'], '#bcd8ff'], father: [['الأب', 'The Father'], '#c8e6a0'],
+  tamer: [['تامر', 'Tamer'], '#ffe38a'], yazan: [['يزن', 'Yazan'], '#ffb066'], maysa: [['ميساء', 'Maysa'], '#bcd8ff'], voices: [['أصوات', 'Voices'], '#d9a0ff'],
+};
+let dlgState = null;
+function say(who, text, opt = {}) {
+  const run = RUN;
+  return new Promise((res, rej) => {
+    const sp = SPEAKERS[who];
+    UI.dlg.classList.toggle('narr', !sp);
+    UI.dname.textContent = sp ? tr(sp[0]) : ''; UI.dname.style.color = sp ? sp[1] : '';
+    UI.dname.style.display = sp ? '' : 'none';
+    const str = tr(text); UI.dtext.innerHTML = '';
+    const words = str.split(' '); let delay = 0;
+    words.forEach((w, i) => { const s = document.createElement('span'); s.className = 'w'; s.textContent = w; s.style.animationDelay = delay + 's'; delay += Math.min(.09, .03 + w.length * .012); UI.dtext.appendChild(s); if (i < words.length - 1) UI.dtext.appendChild(document.createTextNode(' ')); });
+    UI.dlg.classList.add('show'); UI.dlg.classList.remove('ready'); UI.catch.classList.remove('hide'); UI.hint.classList.remove('show');
+    const st = dlgState = { res, rej, run, ready: false, t0: performance.now(), dur: delay * 1000 + 350 };
+    st.timer = setTimeout(() => { st.ready = true; UI.dlg.classList.add('ready'); }, st.dur);
+    if (who && who !== 'narr') sfx('tap');
+  });
+}
+function closeDlg(ok) {
+  const st = dlgState; if (!st) return; dlgState = null; clearTimeout(st.timer);
+  UI.dlg.classList.remove('show', 'ready'); UI.catch.classList.add('hide');
+  if (ok) st.res(); else st.rej(ABORT);
+}
+UI.catch.addEventListener('pointerdown', e => {
+  e.preventDefault(); AU.init();
+  const st = dlgState; if (!st) { UI.catch.classList.add('hide'); return; }
+  if (!st.ready) { if (performance.now() - st.t0 < 180) return; for (const s of UI.dtext.querySelectorAll('.w')) { s.style.animation = 'none'; s.style.opacity = 1; s.style.transform = 'none'; s.style.filter = 'none'; } st.ready = true; clearTimeout(st.timer); UI.dlg.classList.add('ready'); return; }
+  closeDlg(true);
+});
+async function lines(arr) { for (const l of arr) await say(l[0], l[1]); }
+function whisper(text, dur = 5, who) {
+  const d = document.createElement('div'); d.className = 'wh';
+  if (who && SPEAKERS[who]) { const n = document.createElement('span'); n.className = 'who'; n.textContent = tr(SPEAKERS[who][0]); n.style.color = SPEAKERS[who][1]; d.appendChild(n); }
+  d.appendChild(document.createTextNode(tr(text)));
+  UI.whisper.appendChild(d); while (UI.whisper.children.length > 2) UI.whisper.firstChild.remove();
+  requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add('show')));
+  setTimeout(() => d.classList.remove('show'), dur * 1000); setTimeout(() => d.remove(), dur * 1000 + 1400);
+  return wait(Math.min(dur, 3.2));
+}
+function clearWhispers() { UI.whisper.innerHTML = ''; }
+let hintTimer = 0;
+function hint(text, dur) { clearTimeout(hintTimer); if (!text) { UI.hint.classList.remove('show'); return; } UI.hint.textContent = tr(text); UI.hint.classList.add('show'); if (dur) hintTimer = setTimeout(() => UI.hint.classList.remove('show'), dur * 1000); }
+async function card(kicker, title, sub, hold = 3) {
+  UI.card.querySelector('.k').textContent = tr(kicker); UI.card.querySelector('.t').textContent = tr(title); UI.card.querySelector('.s').textContent = tr(sub);
+  UI.card.classList.add('show'); await wait(hold + 1.4); UI.card.classList.remove('show'); await wait(1.4);
+}
+function toast(text, dur = 3.5) { UI.toast.innerHTML = ''; UI.toast.textContent = tr(text); UI.toast.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => UI.toast.classList.remove('show'), dur * 1000); }
+let choiceState = null;
+function choose(opts) {
+  const run = RUN;
+  return new Promise((res, rej) => {
+    UI.choice.innerHTML = ''; choiceState = { rej };
+    opts.forEach((o, i) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = tr(o); b.onclick = () => { if (run !== RUN) return; sfx('click'); UI.choice.innerHTML = ''; choiceState = null; res(i); }; UI.choice.appendChild(b); });
+  });
+}
+function abortUI() {
+  if (dlgState) closeDlg(false);
+  if (choiceState) { const c = choiceState; choiceState = null; UI.choice.innerHTML = ''; c.rej(ABORT); }
+  clearWhispers(); hint(null); UI.card.classList.remove('show');
+}
+
+/* ---------- input ---------- */
+const IN = { down: false, id: null, x: 0, y: 0, sx: 0, sy: 0, px: 0, py: 0, t0: 0, moved: 0, vx: 0, vy: 0 };
+let paused = false, scene = null;
+function ptr(e) { return [e.clientX / S, e.clientY / S]; }
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault(); AU.init();
+  if (IN.id !== null && IN.down) return;
+  IN.id = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch (_) { }
+  const [x, y] = ptr(e); Object.assign(IN, { down: true, x, y, sx: x, sy: y, px: x, py: y, t0: TIME, moved: 0, vx: 0, vy: 0 });
+  if (paused || !scene) return; scene.down && scene.down(x, y);
+});
+cv.addEventListener('pointermove', e => {
+  if (e.pointerId !== IN.id || !IN.down) return;
+  const [x, y] = ptr(e), dx = x - IN.x, dy = y - IN.y;
+  IN.px = IN.x; IN.py = IN.y; IN.x = x; IN.y = y; IN.moved += Math.hypot(dx, dy);
+  IN.vx = lerp(IN.vx, dx * 60, .5); IN.vy = lerp(IN.vy, dy * 60, .5);
+  if (paused || !scene) return; scene.move && scene.move(x, y, dx, dy);
+});
+function ptrUp(e) {
+  if (e.pointerId !== IN.id) return;
+  const [x, y] = ptr(e); IN.down = false; IN.id = null;
+  if (paused || !scene) return;
+  const dur = TIME - IN.t0;
+  scene.up && scene.up(x, y, dur, IN.moved);
+  if (IN.moved < 14 && dur < .45 && scene.tap) scene.tap(x, y);
+}
+cv.addEventListener('pointerup', ptrUp); cv.addEventListener('pointercancel', ptrUp);
+cv.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('gesturestart', e => e.preventDefault());
+const heldFor = () => IN.down ? TIME - IN.t0 : 0;
+
+/* ---------- scene management & loop ---------- */
+function setScene(s) { if (s && s.constructor.name !== 'Loading') $('tapstart').classList.remove('show'); if (scene && scene.exit) scene.exit(); clearParticles(); scene = s; if (s && s.enter) s.enter(); if (s && s.resize) s.resize(); }
+const STEP = 1 / 60; let acc = 0, lastT = performance.now() / 1000;
+function update(dt) {
+  TIME += dt; updMood(dt); updParticles(dt); updWaiters(dt);
+  if (scene && scene.update) scene.update(dt);
+  shakeAmt *= Math.exp(-5 * dt); if (shakeAmt < .05) shakeAmt = 0;
+  flashA *= Math.exp(-4 * dt);
+}
+function render() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+  const sx = shakeAmt ? (Math.random() * 2 - 1) * shakeAmt : 0, sy = shakeAmt ? (Math.random() * 2 - 1) * shakeAmt : 0;
+  ctx.setTransform(DPR * S, 0, 0, DPR * S, sx * DPR * S, sy * DPR * S);
+  if (scene && scene.draw) { try { scene.draw(ctx); } catch (e) { console.error(e); } }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  if (flashA > .01) { ctx.fillStyle = rgba(flashCol, flashA); ctx.fillRect(0, 0, cv.width, cv.height); }
+  if (Fade.a > .001) { ctx.fillStyle = rgba(Fade.col, Fade.a); ctx.fillRect(0, 0, cv.width, cv.height); }
+}
+function frame(ms) {
+  const now = ms / 1000; let d = Math.min(now - lastT, .25); lastT = now; if (d < 0) d = 0; if (window.SPEED) d *= window.SPEED;
+  // fade runs even when paused (menus)
+  if (Fade.a !== Fade.to) { const s = Fade.sp * d; Fade.a = Fade.a < Fade.to ? Math.min(Fade.to, Fade.a + s) : Math.max(Fade.to, Fade.a - s); }
+  if (!paused) { acc += d; let n = 0; while (acc >= STEP && n < 8) { update(STEP); acc -= STEP; n++; } if (n === 8) acc = 0; }
+  AU.tick();
+  render();
+  requestAnimationFrame(frame);
+}
+/* =====================================================================
+   Drawing library: procedural layers, sea, fog, characters, lanterns
+   ===================================================================== */
+
+/* ---------- tiled silhouette layers (Path2D, tile-able) ---------- */
+function genHills(seed, w, amp, base = 0, harmonics = 5) {
+  const r = seeded(seed), p = new Path2D(), hs = [];
+  for (let k = 1; k <= harmonics; k++) hs.push([k * (1 + ((r() * 2) | 0)), amp * r() / k, r() * TAU]);
+  p.moveTo(0, 2000);
+  for (let x = 0; x <= w; x += 8) { let y = base; for (const h of hs) y -= h[1] * (1 + Math.sin(TAU * h[0] * x / w + h[2])); p.lineTo(x, y); }
+  p.lineTo(w, 2000); p.closePath(); return { path: p, w };
+}
+function genTown(seed, w, hmin, hmax, opt = {}) {
+  const r = seeded(seed), p = new Path2D(); let x = 0; const wins = [];
+  while (x < w) {
+    let bw = 34 + r() * 70; if (x + bw > w - 30) bw = w - x;
+    const h = hmin + r() * (hmax - hmin), top = -h;
+    p.rect(x, top, bw + .5, h + 2000);
+    const kind = r();
+    if (kind < .16 && bw > 40) { p.moveTo(x + bw * .2, top); p.arc(x + bw / 2, top, bw * .3, Math.PI, 0); }
+    else if (kind < .26 && opt.minaret !== false) { const mx = x + bw * .7; p.rect(mx - 5, top - h * .9, 10, h * .9); p.moveTo(mx - 7, top - h * .9); p.arc(mx, top - h * .9, 7, Math.PI, 0); p.rect(mx - .8, top - h * .9 - 14, 1.6, 8); p.rect(mx - 8, top - h * .45, 16, 3); }
+    else if (kind < .5) { p.rect(x + bw * .2, top - 14, 16, 10); p.rect(x + bw * .2 + 2, top - 4, 2, 4); p.rect(x + bw * .2 + 12, top - 4, 2, 4); }
+    else if (kind < .62) { p.rect(x + bw * .6, top - 22, 1.4, 22); p.rect(x + bw * .6 - 6, top - 18, 12, 1.4); }
+    else if (kind < .72) { for (let i = 0; i < bw - 6; i += 8) p.rect(x + 3 + i, top - 5, 4, 5); }
+    for (let wy = top + 12; wy < -14; wy += 22) for (let wx = x + 8; wx < x + bw - 12; wx += 18) if (r() < .32) wins.push([wx, wy, 6 + r() * 3, 9, r()]);
+    x += bw;
+  }
+  return { path: p, w, wins };
+}
+function genTrees(seed, w, n, hmin, hmax) {
+  const r = seeded(seed), p = new Path2D();
+  for (let i = 0; i < n; i++) {
+    const x = (i + r() * .7) * w / n, h = hmin + r() * (hmax - hmin);
+    p.rect(x - 2, -h * .55, 4, h * .55 + 2000);
+    for (let j = 0; j < 5; j++) { const cx = x + (r() - .5) * h * .4, cy = -h * .6 - r() * h * .35, rr = h * (.15 + r() * .14); p.moveTo(cx + rr, cy); p.arc(cx, cy, rr, 0, TAU); }
+  }
+  return { path: p, w };
+}
+function genReeds(seed, w, n, h) {
+  const r = seeded(seed), p = new Path2D();
+  for (let i = 0; i < n; i++) { const x = r() * w, hh = h * (.4 + r() * .6), b = (r() - .5) * 14; p.moveTo(x - 1.5, 0); p.quadraticCurveTo(x + b * .5, -hh * .5, x + b, -hh); p.quadraticCurveTo(x + b * .5 + 1.5, -hh * .5, x + 1.5, 0); p.closePath(); }
+  return { path: p, w };
+}
+function drawLayer(L, camX, par, y, fill, alpha = 1, sway = 0) {
+  const w = L.w; let ox = -((camX * par) % w); if (ox > 0) ox -= w;
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.fillStyle = fill;
+  for (let x = ox; x < VW + 4; x += w) { ctx.save(); ctx.translate(x, y); if (sway) ctx.transform(1, 0, sway, 1, 0, 0); ctx.fill(L.path); ctx.restore(); }
+  ctx.restore();
+}
+
+/* ---------- sky ---------- */
+function drawSky(horizon, o = {}) {
+  const g = ctx.createLinearGradient(0, 0, 0, horizon);
+  g.addColorStop(0, C('top')); g.addColorStop(1, C('bot'));
+  ctx.fillStyle = g; ctx.fillRect(-20, -20, VW + 40, horizon + 22);
+  if (o.stars) drawStars(o.stars, horizon);
+  if (o.sun) { const sx = o.sunX ?? VW * .72, sy = o.sunY ?? horizon - 70; glow(sx, sy, 260, P.sun, .35 * o.sun); glow(sx, sy, 60, P.sun, .6 * o.sun); ctx.fillStyle = C('sun', .85 * o.sun); ctx.beginPath(); ctx.arc(sx, sy, o.sunR || 22, 0, TAU); ctx.fill(); }
+}
+const STARS = (() => { const r = seeded(7), a = []; for (let i = 0; i < 220; i++) a.push([r(), r(), r() * 1.4 + .3, r() * TAU, r()]); return a; })();
+function drawStars(k, horizon) {
+  for (const s of STARS) { const a = k * (.35 + .65 * (.5 + .5 * Math.sin(TIME * (1 + s[4] * 2) + s[3]))) * (1 - s[1] * .5); ctx.fillStyle = `rgba(235,240,255,${a})`; ctx.fillRect(s[0] * VW, s[1] * horizon * .95, s[2], s[2]); if (s[2] > 1.4) glow(s[0] * VW, s[1] * horizon * .95, 6, [200, 220, 255], a * .4); }
+}
+
+/* ---------- fog texture ---------- */
+const fogTex = (() => {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const g = c.getContext('2d'), r = seeded(11);
+  for (let i = 0; i < 110; i++) {
+    const x = r() * 1024, y = 60 + r() * 140, rr = 40 + r() * 120;
+    for (const dx of [-1024, 0, 1024]) { const gr = g.createRadialGradient(x + dx, y, 0, x + dx, y, rr); gr.addColorStop(0, 'rgba(255,255,255,.16)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x + dx - rr, y - rr, rr * 2, rr * 2); }
+  }
+  return c;
+})();
+const tintCache = {};
+function tinted(tex, col, key) {
+  const k = key + (col[0] >> 3) + ',' + (col[1] >> 3) + ',' + (col[2] >> 3);
+  if (tintCache[key] && tintCache[key].k === k) return tintCache[key].c;
+  const c = tintCache[key] ? tintCache[key].c : document.createElement('canvas'); c.width = tex.width; c.height = tex.height;
+  const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(tex, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = rgba(col); g.fillRect(0, 0, c.width, c.height);
+  tintCache[key] = { c, k }; return c;
+}
+function drawFog(camX, par, y, h, alpha, speed = 8) {
+  const t = tinted(fogTex, P.fog, 'fog'), w = h * 4; let ox = -(((camX * par) + TIME * speed) % w); if (ox > 0) ox -= w;
+  ctx.save(); ctx.globalAlpha *= alpha; for (let x = ox; x < VW; x += w) ctx.drawImage(t, x, y, w, h); ctx.restore();
+}
+
+/* ---------- sea ---------- */
+function waveY(x, t, storm = 0) { return Math.sin(x * .011 + t * 1.25) * (5 + storm * 14) + Math.sin(x * .027 - t * .8) * (2.5 + storm * 7); }
+function drawSea(horizon, camX, t, o = {}) {
+  const storm = o.storm || 0;
+  const g = ctx.createLinearGradient(0, horizon, 0, VH);
+  g.addColorStop(0, C('seaHi')); g.addColorStop(.12, C('sea')); g.addColorStop(1, rgba(mix(P.sea, P.ink, .6)));
+  ctx.fillStyle = g; ctx.fillRect(-20, horizon, VW + 40, VH - horizon + 20);
+  // reflection of the sun/light
+  if (o.refX !== undefined) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 26; i++) { const yy = horizon + 4 + i * i * .55, ww = 6 + i * 3.5 + Math.sin(t * 2 + i) * 4; ctx.fillStyle = rgba(o.refCol || P.sun, (o.refA || .3) * (1 - i / 26)); ctx.fillRect(o.refX - ww / 2 + Math.sin(t * 1.5 + i * 1.3) * 6, yy, ww, 1.6); }
+    ctx.restore();
+  }
+  ctx.lineWidth = 1.2;
+  for (let k = 0; k < 11; k++) {
+    const d = k / 10, yy = horizon + 3 + d * d * (VH - horizon) * 1.05, par = .15 + d * 1.1, amp = (1 + d * 6) * (1 + storm * 2.2);
+    ctx.strokeStyle = C('seaHi', .08 + d * .14); ctx.beginPath();
+    for (let x = -10; x <= VW + 10; x += 10) { const wx = x + camX * par; const y = yy + Math.sin(wx * (.02 - d * .012) + t * (1 + d) + k) * amp + Math.sin(wx * .05 + t * 2.1 + k * 3) * amp * .3; x === -10 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+    ctx.stroke();
+  }
+  // horizon haze
+  const hg = ctx.createLinearGradient(0, horizon - 30, 0, horizon + 30);
+  hg.addColorStop(0, C('fog', 0)); hg.addColorStop(.5, C('fog', .35)); hg.addColorStop(1, C('fog', 0));
+  ctx.fillStyle = hg; ctx.fillRect(0, horizon - 30, VW, 60);
+}
+function drawSeaFront(y0, camX, t, storm = 0) {
+  ctx.fillStyle = rgba(mix(P.sea, P.ink, .35), .96);
+  ctx.beginPath(); ctx.moveTo(-10, VH + 10);
+  for (let x = -10; x <= VW + 10; x += 8) { const wx = x + camX * 1.3; ctx.lineTo(x, y0 + Math.sin(wx * .018 + t * 1.6) * (4 + storm * 12) + Math.sin(wx * .041 - t * 1.1) * (2 + storm * 5)); }
+  ctx.lineTo(VW + 10, VH + 10); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = C('seaHi', .35); ctx.lineWidth = 1.4; ctx.beginPath();
+  for (let x = -10; x <= VW + 10; x += 8) { const wx = x + camX * 1.3; const y = y0 + Math.sin(wx * .018 + t * 1.6) * (4 + storm * 12) + Math.sin(wx * .041 - t * 1.1) * (2 + storm * 5); x === -10 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+  ctx.stroke();
+}
+
+/* ---------- scarf chain (secondary motion) ---------- */
+class Chain {
+  constructor(n, seg) { this.n = n; this.seg = seg; this.p = []; for (let i = 0; i < n; i++) this.p.push({ x: 0, y: 0, ox: 0, oy: 0 }); this.init = false; }
+  update(ax, ay, wind, dt) {
+    const p = this.p;
+    if (!this.init) { for (let i = 0; i < this.n; i++) { p[i].x = p[i].ox = ax - i * this.seg; p[i].y = p[i].oy = ay; } this.init = true; }
+    p[0].x = ax; p[0].y = ay; p[0].ox = ax; p[0].oy = ay;
+    for (let i = 1; i < this.n; i++) {
+      const q = p[i], vx = (q.x - q.ox) * .94, vy = (q.y - q.oy) * .94; q.ox = q.x; q.oy = q.y;
+      q.x += vx + wind * dt * dt * 14 * (1 + Math.sin(TIME * 5 + i) * .6); q.y += vy + 260 * dt * dt + Math.sin(TIME * 7 + i * .8) * wind * .004;
+    }
+    for (let k = 0; k < 3; k++) for (let i = 1; i < this.n; i++) {
+      const a = p[i - 1], b = p[i], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, f = (d - this.seg) / d;
+      if (i === 1) { b.x -= dx * f; b.y -= dy * f; } else { a.x += dx * f * .5; a.y += dy * f * .5; b.x -= dx * f * .5; b.y -= dy * f * .5; }
+    }
+  }
+  draw(col, w0) {
+    const p = this.p; ctx.fillStyle = col;
+    for (let i = 1; i < this.n; i++) { const a = p[i - 1], b = p[i], w = w0 * (1 - i / this.n) + .8; ctx.beginPath(); ctx.arc(a.x, a.y, w, 0, TAU); ctx.fill(); ctx.lineWidth = w * 2; ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  }
+}
+
+/* ---------- Nour ---------- */
+const SKIN = [196, 142, 108], HAIR = [26, 18, 20], SCARF = [214, 88, 58], CLOAK = [44, 56, 72];
+class Nour {
+  constructor() { this.scarf = new Chain(7, 4.2); this.blink = 0; this.nextBlink = 2; this.react = 0; this.look = 0; this.lookT = 0; this.walk = 0; this.face = 1; this.pose = 'sit'; this.hug = 0; this.reach = 0; this.headTilt = 0; }
+  poke() { this.react = 1; this.lookT = 1.6; sfx('chime', pick([79, 81, 84])); }
+  update(dt, wind = 30) {
+    this.nextBlink -= dt; if (this.nextBlink < 0) { this.blink = .14; this.nextBlink = 2 + Math.random() * 3.5; }
+    this.blink = Math.max(0, this.blink - dt); this.react = Math.max(0, this.react - dt * 1.6);
+    this.lookT -= dt; this.look = damp(this.look, this.lookT > 0 ? 1 : 0, 5, dt);
+    this.windV = wind;
+    if (this._anchor) this.scarf.update(this._anchor[0], this._anchor[1], -this.face * Math.abs(wind), dt);
+  }
+  // x,y = seat / feet point; s = scale; rowing phase ph
+  draw(x, y, s, o = {}) {
+    const t = TIME, br = Math.sin(t * 2.1) * .5 + .5, f = this.face;
+    const hop = Math.sin(this.react * Math.PI) * 6;
+    ctx.save(); ctx.translate(x, y - hop * s); ctx.scale(s * f, s);
+    const sit = this.pose === 'sit', walk = this.pose === 'walk';
+    let bodyH = sit ? 24 : 34; const lean = (o.lean || 0) + (walk ? .08 : 0);
+    // legs
+    ctx.strokeStyle = rgba(mix(CLOAK, [0, 0, 0], .45)); ctx.lineCap = 'round'; ctx.lineWidth = 4;
+    if (!sit) { const a = walk ? Math.sin(this.walk) * .55 : 0; for (const sg of [1, -1]) { ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(Math.sin(a * sg) * 12, 0); ctx.stroke(); } }
+    else { ctx.beginPath(); ctx.moveTo(-2, -4); ctx.lineTo(10, -3); ctx.lineTo(12, 5); ctx.stroke(); }
+    const baseY = sit ? -2 : -10;
+    ctx.save(); ctx.rotate(lean);
+    // cloak body (breathing)
+    const bw = 12 + br * .6, top = baseY - bodyH - br * 1.2;
+    const cg = ctx.createLinearGradient(-bw, top, bw, baseY);
+    cg.addColorStop(0, rgba(mix(CLOAK, P.acc, .12))); cg.addColorStop(1, rgba(mix(CLOAK, [0, 0, 0], .35)));
+    ctx.fillStyle = cg; ctx.beginPath(); ctx.moveTo(-bw, baseY); ctx.quadraticCurveTo(-bw * .9, top + 8, -5, top); ctx.lineTo(5, top); ctx.quadraticCurveTo(bw * .95, top + 8, bw, baseY);
+    ctx.quadraticCurveTo(0, baseY + 3, -bw, baseY); ctx.fill();
+    // rim light
+    ctx.strokeStyle = C('acc', .35); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(bw, baseY); ctx.quadraticCurveTo(bw * .95, top + 8, 5, top); ctx.stroke();
+    // head
+    const hx = 1 + this.look * 2, hy = top - 9 - br * .4, tilt = this.headTilt + this.look * -.25 + Math.sin(t * .7) * .03;
+    ctx.save(); ctx.translate(hx, hy); ctx.rotate(tilt);
+    ctx.fillStyle = rgba(HAIR); ctx.beginPath(); ctx.arc(-1.5, 0, 9.6, 0, TAU); ctx.fill();
+    ctx.fillStyle = rgba(mix(SKIN, P.acc, .08)); ctx.beginPath(); ctx.ellipse(2, 1, 7.2, 8, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = rgba(HAIR); ctx.beginPath(); ctx.moveTo(-10, 2); ctx.quadraticCurveTo(-9, -11, 3, -9.5); ctx.quadraticCurveTo(10, -8, 9.5, -2); ctx.quadraticCurveTo(4, -6, -2, -3); ctx.quadraticCurveTo(-5, 4, -10, 6); ctx.fill();
+    // eye
+    const eo = this.blink > 0 ? .12 : 1;
+    ctx.fillStyle = '#1a1012'; ctx.beginPath(); ctx.ellipse(5, 0, 1.3, 1.8 * eo, 0, 0, TAU); ctx.fill();
+    if (eo > .5) { ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillRect(5.2, -1, .7, .7); }
+    ctx.fillStyle = 'rgba(220,90,80,.25)'; ctx.beginPath(); ctx.arc(4, 4, 2, 0, TAU); ctx.fill();
+    if (o.sad) { ctx.strokeStyle = '#1a1012'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(3.2, -3.4); ctx.lineTo(6.6, -2.6); ctx.stroke(); }
+    ctx.restore();
+    // arms
+    ctx.strokeStyle = rgba(mix(CLOAK, P.acc, .06)); ctx.lineWidth = 3.6; ctx.lineCap = 'round';
+    const sh = [2, top + 6];
+    let hand = o.hand || [10 + br, baseY - 10];
+    if (this.hug > 0) hand = [lerp(hand[0], 7, this.hug), lerp(hand[1], top + 12, this.hug)];
+    ctx.beginPath(); ctx.moveTo(sh[0], sh[1]); ctx.quadraticCurveTo((sh[0] + hand[0]) / 2 + 3, (sh[1] + hand[1]) / 2 + 4, hand[0], hand[1]); ctx.stroke();
+    ctx.fillStyle = rgba(SKIN); ctx.beginPath(); ctx.arc(hand[0], hand[1], 2.1, 0, TAU); ctx.fill();
+    this._hand = hand; this._top = top;
+    ctx.restore(); ctx.restore();
+    // scarf in world coordinates
+    const nx = x + (1 + this.look * 2) * s * f, ny = y - hop * s + (top - 1) * s;
+    this._anchor = [nx - 2 * s * f, ny + 1 * s];
+    if (!this.scarf.init) this.scarf.update(this._anchor[0], this._anchor[1], 0, 1 / 60);
+    ctx.save(); this.scarf.draw(rgba(mix(SCARF, P.acc, .15)), 2.6 * s); ctx.restore();
+    ctx.fillStyle = rgba(mix(SCARF, P.acc, .15)); ctx.beginPath(); ctx.ellipse(nx - 1 * s * f, ny + 2 * s, 7 * s, 3.4 * s, 0, 0, TAU); ctx.fill();
+  }
+  handWorld(x, y, s) { const h = this._hand || [10, -12]; return [x + h[0] * s * this.face, y + h[1] * s]; }
+}
+
+/* ---------- lanterns ---------- */
+const LCOL = { mother: [255, 196, 120], baker: [255, 160, 70], huda: [170, 205, 255], tamer: [190, 235, 120], old: [210, 160, 255], mama: [255, 214, 150] };
+function drawLantern(x, y, s, o = {}) {
+  const col = o.col || LCOL.mother, lit = o.lit ?? 1, t = TIME + (o.seed || 0);
+  const fl = .85 + Math.sin(t * 11) * .06 + Math.sin(t * 17.3) * .05 + Math.sin(t * 3.1) * .04;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(o.rot || 0); ctx.scale(s, s);
+  // glow behind
+  glow(0, 6, 60 * lit * fl, col, .5 * lit); glow(0, 6, 18 * lit, col, .9 * lit);
+  // hook & ring
+  ctx.strokeStyle = 'rgba(20,16,14,.95)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(0, -16, 3.2, 0, TAU); ctx.stroke();
+  // cap
+  ctx.fillStyle = '#1a1412'; ctx.beginPath(); ctx.moveTo(-9, -8); ctx.lineTo(-5, -13); ctx.lineTo(5, -13); ctx.lineTo(9, -8); ctx.closePath(); ctx.fill();
+  // glass
+  const gg = ctx.createRadialGradient(0, 6, 1, 0, 6, 14);
+  gg.addColorStop(0, rgba(mix(col, [255, 255, 255], .6), .95 * lit + .05)); gg.addColorStop(1, rgba(col, .25 + .3 * lit));
+  ctx.fillStyle = gg; ctx.beginPath(); ctx.moveTo(-8, -8); ctx.quadraticCurveTo(-11, 6, -7, 19); ctx.lineTo(7, 19); ctx.quadraticCurveTo(11, 6, 8, -8); ctx.closePath(); ctx.fill();
+  // flame
+  if (lit > .02) {
+    const fh = 9 * fl * (.4 + lit * .6);
+    ctx.fillStyle = rgba(mix(col, [255, 255, 255], .7), Math.min(1, lit * 1.4)); ctx.beginPath(); ctx.moveTo(0, 12 - fh); ctx.quadraticCurveTo(4, 9, 0, 13); ctx.quadraticCurveTo(-4, 9, 0, 12 - fh); ctx.fill();
+  }
+  // frame bars
+  ctx.strokeStyle = '#1a1412'; ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.moveTo(-8, -8); ctx.quadraticCurveTo(-11, 6, -7, 19); ctx.moveTo(8, -8); ctx.quadraticCurveTo(11, 6, 7, 19); ctx.moveTo(0, -8); ctx.lineTo(0, 1); ctx.stroke();
+  ctx.fillStyle = '#1a1412'; ctx.fillRect(-9, 18, 18, 4);
+  // mother's lantern: tied blue cloth
+  if (o.wrap) {
+    ctx.fillStyle = '#4a74b0'; ctx.beginPath(); ctx.moveTo(-9, -9); ctx.quadraticCurveTo(0, -5, 9, -9); ctx.lineTo(9, -6); ctx.quadraticCurveTo(0, -2, -9, -6); ctx.fill();
+    const sw = Math.sin(t * 2.3) * 3;
+    ctx.beginPath(); ctx.moveTo(8, -8); ctx.quadraticCurveTo(14 + sw, 0, 11 + sw * 1.5, 12); ctx.lineTo(9 + sw * 1.4, 11); ctx.quadraticCurveTo(11 + sw, 1, 6, -7); ctx.fill();
+  }
+  if (o.patch) { // patchwork colours flicker inside
+    for (let i = 0; i < 5; i++) { const a = t * (1.3 + i * .37) + i * 2; glow(Math.sin(a) * 4, 6 + Math.cos(a * 1.3) * 6, 8, [[255, 150, 80], [170, 205, 255], [190, 235, 120], [255, 120, 160], [210, 160, 255]][i], .55 * o.patch); }
+  }
+  ctx.restore();
+  return { x, y: y + 6 * s };
+}
+
+/* ---------- boat ---------- */
+function drawBoat(x, y, rot, s, o = {}) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
+  // pole at stern
+  ctx.strokeStyle = '#16100e'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-50, -2); ctx.lineTo(-56, -62); ctx.quadraticCurveTo(-54, -70, -40, -68); ctx.stroke();
+  // hull
+  const hg = ctx.createLinearGradient(0, -8, 0, 16); hg.addColorStop(0, rgba(mix([60, 40, 32], P.acc, .15))); hg.addColorStop(1, rgba(mix([22, 15, 12], P.ink, .5)));
+  ctx.fillStyle = hg; ctx.beginPath(); ctx.moveTo(-66, -8); ctx.quadraticCurveTo(-52, 16, 0, 16); ctx.quadraticCurveTo(52, 16, 70, -12); ctx.lineTo(62, -6); ctx.quadraticCurveTo(0, 2, -60, -4); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = C('acc', .45); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-64, -7); ctx.quadraticCurveTo(0, 0, 68, -11); ctx.stroke();
+  ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1; for (let i = 1; i < 3; i++) { ctx.beginPath(); ctx.moveTo(-60 + i * 4, -2 + i * 4); ctx.quadraticCurveTo(0, 4 + i * 4, 62 - i * 6, -6 + i * 4); ctx.stroke(); }
+  // painted eye on the bow (a ferryman's tradition)
+  ctx.fillStyle = C('acc', .55); ctx.beginPath(); ctx.ellipse(52, -3, 3.4, 1.8, -.25, 0, TAU); ctx.fill(); ctx.fillStyle = '#0d0907'; ctx.beginPath(); ctx.arc(52.5, -3.2, 1, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+// oar: from hand (world) into water; ph stroke phase 0..1
+function drawOar(hx, hy, ph, s, waterY) {
+  const a = -.4 + Math.sin(ph * TAU) * .5;
+  const len = 64 * s, ex = hx + Math.cos(Math.PI * .5 + a) * len * .9 - 6 * s, ey = Math.max(hy + 10, waterY - 4 + Math.sin(ph * TAU) * 6 * s);
+  ctx.strokeStyle = '#2a1c14'; ctx.lineWidth = 2.6 * s; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(ex, ey); ctx.stroke();
+  ctx.fillStyle = '#2a1c14'; ctx.beginPath(); ctx.ellipse(ex, ey + 2 * s, 3 * s, 7 * s, a, 0, TAU); ctx.fill();
+  return [ex, ey];
+}
+
+/* ---------- memory ghosts (people) ---------- */
+function drawPerson(x, y, s, o = {}) {
+  const col = o.col || [255, 200, 140], a = o.a ?? .8, t = TIME + (o.seed || 0), pose = o.pose || 'stand', f = o.face || 1;
+  const child = o.kind === 'child', old = o.kind === 'old';
+  const sc = s * (child ? .62 : 1), br = Math.sin(t * 2) * .8;
+  glow(x, y - 40 * sc, 70 * sc, col, a * .35);
+  ctx.save(); ctx.translate(x, y); ctx.scale(sc * f, sc); ctx.globalAlpha *= a;
+  const fill = rgba(mix(col, [255, 255, 255], .25), .55), edge = rgba(mix(col, [255, 255, 255], .6), .9);
+  ctx.fillStyle = fill; ctx.strokeStyle = edge; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
+  const bend = old ? .18 : 0; const walk = pose === 'walk' ? Math.sin(t * 7) * .5 : 0;
+  // legs
+  ctx.lineWidth = 4.5; ctx.strokeStyle = fill;
+  ctx.beginPath(); ctx.moveTo(-3, -30); ctx.lineTo(-4 + Math.sin(walk) * 10, 0); ctx.moveTo(3, -30); ctx.lineTo(4 - Math.sin(walk) * 10, 0); ctx.stroke();
+  ctx.save(); ctx.rotate(bend);
+  // torso
+  ctx.beginPath(); ctx.moveTo(-10, -28); ctx.quadraticCurveTo(-12, -58 - br, -4, -62 - br); ctx.lineTo(5, -62 - br); ctx.quadraticCurveTo(13, -58 - br, 10, -28); ctx.closePath(); ctx.fill();
+  ctx.lineWidth = 1.2; ctx.strokeStyle = edge; ctx.stroke();
+  // head
+  ctx.beginPath(); ctx.arc(1, -72 - br, 9, 0, TAU); ctx.fill(); ctx.stroke();
+  if (o.hat === 'baker') { ctx.beginPath(); ctx.ellipse(1, -83 - br, 9, 5, 0, 0, TAU); ctx.fill(); ctx.stroke(); }
+  if (o.hat === 'scarf') { ctx.beginPath(); ctx.moveTo(-10, -70 - br); ctx.quadraticCurveTo(1, -90 - br, 11, -70 - br); ctx.quadraticCurveTo(14, -56 - br, 8, -52 - br); ctx.lineTo(-10, -54 - br); ctx.closePath(); ctx.fill(); }
+  // arms by pose
+  ctx.lineWidth = 3.5; ctx.strokeStyle = fill;
+  const arm = (ang, len = 24, bendA = .3) => { const sx = 4, sy = -56 - br; const ex = sx + Math.cos(ang) * len, ey = sy + Math.sin(ang) * len; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(sx + Math.cos(ang - bendA) * len * .55, sy + Math.sin(ang - bendA) * len * .55, ex, ey); ctx.stroke(); return [ex, ey]; };
+  let hands = [];
+  if (pose === 'knead') { const k = Math.sin(t * 5); hands = [arm(.65 + k * .15, 24), arm(.45 + k * .15, 22)]; }
+  else if (pose === 'point') { hands = [arm(-1.0 + Math.sin(t) * .05, 28, .05), arm(1.4, 20)]; }
+  else if (pose === 'kite') { hands = [arm(-.9 + Math.sin(t * 1.3) * .1, 26, .1), arm(-.6 + Math.sin(t * 1.3) * .1, 24, .1)]; }
+  else if (pose === 'wave') { hands = [arm(-1.3 + Math.sin(t * 6) * .35, 24, .2), arm(1.4, 20)]; }
+  else if (pose === 'give') { hands = [arm(.1, 26, .1), arm(.25, 24, .1)]; }
+  else if (pose === 'hold') { hands = [arm(.9, 20, .6), arm(.7, 18, .6)]; }
+  else { hands = [arm(1.45 + Math.sin(t * .8) * .03, 24), arm(1.55, 22)]; }
+  ctx.restore(); ctx.restore();
+  return hands.map(h => [x + (h[0] * Math.cos(bend) - h[1] * Math.sin(bend)) * sc * f, y + (h[0] * Math.sin(bend) + h[1] * Math.cos(bend)) * sc]);
+}
+
+/* ---------- small icons ---------- */
+function drawPaperBoat(x, y, s, a = 1, rot = 0) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot + Math.sin(TIME * 2 + x) * .08); ctx.scale(s, s); ctx.globalAlpha *= a;
+  glow(0, -2, 22, [255, 250, 230], .25);
+  ctx.fillStyle = '#efe9dc'; ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(10, 0); ctx.lineTo(6, 5); ctx.lineTo(-6, 5); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#d9d0c0'; ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(0, -11); ctx.lineTo(4, 0); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(80,70,60,.35)'; ctx.lineWidth = .6; ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(0, 0); ctx.stroke();
+  ctx.restore();
+}
+function drawFinger(x, y, a, pressed = 0) {
+  ctx.save(); ctx.globalAlpha *= a; ctx.fillStyle = 'rgba(255,255,255,.85)';
+  ctx.beginPath(); ctx.arc(x, y, 9 - pressed * 2, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, 15 + pressed * 8, 0, TAU); ctx.stroke(); ctx.restore();
+}
+function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function motes(count, col, area) {
+  if (PT.length > 400) return;
+  for (let i = 0; i < count; i++) emit({ x: rnd(area[0], area[2]), y: rnd(area[1], area[3]), vx: rnd(-6, 6), vy: rnd(-14, -4), life: rnd(3, 7), size: rnd(1, 2.4), col, a: rnd(.3, .8), wob: 8, world: !!area[4] });
+}
+/* =====================================================================
+   SeaScene — rowing, storms, spark choices, the final choice
+   ===================================================================== */
+const SOUL_COLS = [[255, 190, 120], [190, 210, 255], [210, 160, 255], [255, 230, 170], [180, 240, 200]];
+class SeaScene {
+  constructor(o = {}) {
+    this.o = Object.assign({ len: 2600, dest: null, destCol: LCOL.baker, storm: 0, stars: 0, sun: 0, sunX: null, passenger: null, motherLit: .5, patch: 0, menu: false, wind: 30, souls: 1, auto: 0, fogA: .55, rain: 0, town: 0 }, o);
+    this.bx = 0; this.v = 0; this.t = 0; this.strokeT = 1; this.acc = 0; this.idle = 0;
+    this.nour = new Nour(); this.nour.pose = 'sit';
+    this.Lfar = genHills(3, 1900, 22, 0, 4); this.Lmid = genHills(9, 1300, 10, 0, 3);
+    this.Ltown = genTown(21, 1400, 20, 70); this.Lreeds = genReeds(5, 600, 60, 46);
+    this.arrived = false; this.health = 1; this.waves = []; this.nextWave = 2.5; this.braced = 0; this.hits = 0;
+    this.spark = null; this.sparks = null; this.final = null;
+    this.passenger = this.o.passenger; this.drift = null; this.motherLit = this.o.motherLit; this.patch = this.o.patch;
+    this.paper = null; this.motherPulse = 0; this.lightT = 4; this.bolt = null; this.lhLit = 0; this.beamA = 0;
+    this.souls = []; for (let i = 0; i < 34; i++) this.souls.push({ x: Math.random(), y: Math.random(), s: rnd(.4, 1), col: pick(SOUL_COLS), ph: rnd(TAU) });
+    this.canRow = !this.o.menu; this.fingerHint = 0; this.inHands = 0; this.onPassenger = null; this.onDest = null; this.lean = 0;
+  }
+  resize() { this.hz = VH * .56; this.by = this.hz + (VH - this.hz) * .34; this.bs = Math.min(VH / 720 * 1.12, VW / 360); this.bsx = VW * (this.o.menu ? .5 : .34); if (this.boatY === undefined) { this.boatY = this.by; this.rot = 0; } }
+  get p() { return clamp(this.bx / this.o.len, 0, 1); }
+  bl(lx, ly) { const c = Math.cos(this.rot || 0), s = Math.sin(this.rot || 0), k = this.bs; return [this.bsx + (lx * c - ly * s) * k, this.boatY + (lx * s + ly * c) * k]; }
+  motherPos() { if (this.inHands > 0) { const h = this.handPos || this.bl(16, -30), q = this.bl(-40, -50); return [lerp(q[0], h[0], this.inHands), lerp(q[1], h[1] - 14 * this.bs, this.inHands)]; } const [px, py] = this.bl(-40, -68); return [px + Math.sin(this.t * 1.7) * 2, py + 16 * this.bs]; }
+  passPos() { return this.bl(50, -24); }
+  destX() { return this.o.len + 150 * this.bs - this.bx + this.bsx; }
+
+  /* ---------------- update ---------------- */
+  update(dt) {
+    this.t += dt; const o = this.o;
+    this.nour.update(dt, o.wind + o.storm * 80);
+    if (o.menu || o.auto) { this.bx += (o.auto || 10) * dt; }
+    else {
+      this.bx += this.v * dt; this.v *= Math.exp(-.55 * dt);
+      if (this.bx >= o.len && !this.arrived) { this.arrived = true; }
+      if (this.arrived) { this.v = Math.min(this.v, (o.len + 30 - this.bx) * 2); }
+      if (this.bx < 0) { this.bx = 0; this.v = Math.max(0, this.v); }
+    }
+    if (this.strokeT < 1) this.strokeT = Math.min(1, this.strokeT + dt * 1.9);
+    this.idle += dt; if (IN.down) this.idle = 0;
+    this.fingerHint = damp(this.fingerHint, (this.canRow && !this.arrived && this.idle > 4 && !this.spark && !this.final && !dlgState) ? 1 : 0, 3, dt);
+    // boat bob
+    const wy = waveY(this.bx + this.bsx, this.t, o.storm), wy2 = waveY(this.bx + this.bsx + 40, this.t, o.storm);
+    let pitch = 0; for (const w of this.waves) { const rel = w.x - this.bx; if (rel > -120 && rel < 160) pitch += Math.sin(clamp((160 - rel) / 280, 0, 1) * Math.PI) * .32; }
+    this.boatY = this.by + wy; this.rot = Math.atan2(wy2 - wy, 40) * .8 - pitch * (o.storm ? 1 : 0);
+    this.motherPulse = Math.max(0, this.motherPulse - dt * .8);
+    this.lean = damp(this.lean, (o.storm && IN.down && IN.moved < 30) ? .35 : 0, 8, dt);
+    // wake
+    if (this.v > 35 && Math.random() < dt * 14) { const [x, y] = this.bl(-62, 4); emit({ x, y: y + rnd(-2, 3), vx: -this.v * .4 - rnd(10), vy: rnd(-4, 4), life: rnd(.8, 1.4), size: rnd(4, 9), type: 'ring', col: P.seaHi, a: .6 }); }
+    // ambient motes / rain
+    if (Math.random() < dt * 4) motes(1, P.acc, [0, this.hz * .6, VW, VH]);
+    if (o.storm || o.rain) { const n = (o.storm ? 90 : 40) * (o.rain || 1) * dt; for (let i = 0; i < n; i++) emit({ x: rnd(-40, VW + 80), y: -10, vx: -140 - o.storm * 120, vy: 820, life: 1.2, type: 'rain', col: [200, 215, 235], a: .7 }); }
+    if (o.storm) {
+      this.lightT -= dt; if (this.lightT < 0) { this.lightT = rnd(4, 9); flash(.55, [220, 230, 255]); this.bolt = { x: rnd(VW * .3, VW * .95), t: .35, seed: Math.random() * 999 }; setTimeout(() => sfx('thunder'), 250 + Math.random() * 500); }
+      if (this.bolt) { this.bolt.t -= dt; if (this.bolt.t <= 0) this.bolt = null; }
+      if (!this.arrived && this.p < .9 && this.p > .04) { this.nextWave -= dt; if (this.nextWave <= 0) { this.nextWave = rnd(4.6, 6.8); this.waves.push({ x: this.bx + VW * 1.05, hit: false, h: rnd(.9, 1.15) }); } }
+      for (let i = this.waves.length - 1; i >= 0; i--) {
+        const w = this.waves[i]; w.x -= 210 * dt; const rel = w.x - this.bx;
+        if (!w.hit && rel < 20) {
+          w.hit = true; const braced = IN.down && heldFor() > .1 && IN.moved < 40;
+          if (braced) { this.braced++; shake(4); sfx('brace'); for (let k = 0; k < 20; k++) emit({ x: this.bsx + rnd(-40, 60), y: this.boatY - rnd(10), vx: rnd(-60, 60), vy: rnd(-160, -60), g: 400, life: rnd(.6, 1), size: rnd(1.5, 3), type: 'drop', col: [210, 225, 240], a: .8 }); }
+          else { this.hits++; shake(16); sfx('wave'); this.health = Math.max(.25, this.health - .22); this.v = -110; for (let k = 0; k < 50; k++) emit({ x: this.bsx + rnd(-60, 80), y: this.boatY - rnd(20), vx: rnd(-160, 60), vy: rnd(-300, -80), g: 500, life: rnd(.8, 1.4), size: rnd(2, 4), type: 'drop', col: [210, 225, 240], a: .9 }); }
+        }
+        if (rel < -VW) this.waves.splice(i, 1);
+      }
+      this.health = Math.min(1, this.health + dt * .02);
+    }
+    // souls rise far away
+    for (const s of this.souls) { s.y -= dt * .006 * s.s; if (s.y < 0) { s.y = 1; s.x = Math.random(); } }
+    // spark choice
+    const sp = this.spark;
+    if (sp && !sp.result) {
+      sp.t += dt;
+      if (sp.state === 'float') { const [hx, hy] = sp.home; sp.x = damp(sp.x, hx + Math.sin(sp.t * 1.3) * 10, 4, dt); sp.y = damp(sp.y, hy + Math.sin(sp.t * 2.1) * 6, 4, dt); }
+      else if (sp.state === 'take') { const [mx, my] = this.motherPos(); sp.x = damp(sp.x, mx, 8, dt); sp.y = damp(sp.y, my, 8, dt); sp.k -= dt; if (sp.k <= 0) { sp.result = 'taken'; this.motherLit = Math.min(1, this.motherLit + .16); this.motherPulse = 1; sfx('take'); for (let i = 0; i < 30; i++) emit({ x: mx, y: my, vx: rnd(-90, 90), vy: rnd(-90, 90), drag: 3, life: rnd(.6, 1.2), size: rnd(1.5, 3), col: sp.col }); } }
+      else if (sp.state === 'free') { sp.vy -= 300 * dt; sp.y += sp.vy * dt; sp.x += Math.sin(sp.t * 4) * 40 * dt; if (Math.random() < .6) emit({ x: sp.x, y: sp.y, vx: rnd(-10, 10), vy: rnd(10, 30), life: 1, size: 2, col: sp.col }); if (sp.y < -40) { sp.result = 'freed'; } }
+      if (sp.state !== 'free' && Math.random() < dt * 20) emit({ x: sp.x + rnd(-4, 4), y: sp.y + rnd(-4, 4), vx: rnd(-8, 8), vy: rnd(-20, -5), life: rnd(.5, 1), size: rnd(1, 2), col: sp.col });
+    }
+    if (this.sparks) for (const s of this.sparks) {
+      s.t += dt;
+      if (s.state === 'orbit') { const [mx, my] = this.motherPos(); const a = s.t * .9 + s.ph; s.x = damp(s.x, mx + Math.cos(a) * 46 * this.bs, 5, dt); s.y = damp(s.y, my + Math.sin(a) * 22 * this.bs - 10, 5, dt); }
+      else if (s.state === 'gone') { s.vy = (s.vy || -60) - 220 * dt; s.y += s.vy * dt; s.x += (this.lhX !== undefined ? (this.lhX - s.x) * .9 : 30) * dt; if (Math.random() < .7) emit({ x: s.x, y: s.y, vx: rnd(-10, 10), vy: rnd(10, 30), life: 1.2, size: 2.4, col: s.col }); }
+    }
+    // final choice
+    const f = this.final;
+    if (f && !f.result) {
+      const [hx, hy] = this.handPos || [0, 0];
+      if (f.hold) {
+        const d = dist(f.x, f.y, hx, hy - 14 * this.bs);
+        if (d < 60 * this.bs) { f.keep += dt; f.beat -= dt; if (f.beat <= 0) { f.beat = .9 - f.keep * .08; sfx('heart'); this.motherPulse = .6; } } else f.keep = Math.max(0, f.keep - dt * 2);
+        this.nour.hug = clamp(f.keep / 3, 0, 1);
+        if (f.keep > 4) { f.result = 'keep'; f.hold = false; sfx('voices'); }
+      } else { f.keep = Math.max(0, f.keep - dt); this.nour.hug = damp(this.nour.hug, f.result === 'keep' ? 1 : 0, 3, dt); }
+      if (f.state === 'rise') { f.vy -= 120 * dt; f.y += f.vy * dt; f.x = damp(f.x, VW * .72, .8, dt); if (f.y < this.hz - 60) { f.result = 'release'; } }
+      else if (!f.hold) { f.x = damp(f.x, hx, 6, dt); f.y = damp(f.y, hy - 14 * this.bs, 6, dt); }
+      if (Math.random() < dt * 8) emit({ x: rnd(VW * .3, VW * .9), y: rnd(this.hz, VH * .9), vx: rnd(-6, 6), vy: rnd(-40, -20), life: rnd(3, 5), size: rnd(1, 2.2), col: P.acc, a: .7 });
+    }
+    if (f && f.result === 'keep') this.nour.hug = damp(this.nour.hug, 1, 3, dt);
+    // drifting passenger lantern
+    if (this.drift) { const d = this.drift; d.t += dt; d.k = Math.min(1, d.t / 9); }
+    // lighthouse
+    this.beamA += dt * .6;
+  }
+
+  /* ---------------- input ---------------- */
+  down(x, y) {
+    this.idle = 0; this.acc = 0;
+    if (this.spark && this.spark.state === 'float' && dist(x, y, this.spark.x, this.spark.y) < 46) { this.spark.state = 'drag'; sfx('spark'); return; }
+    if (this.sparks) for (const s of this.sparks) if (s.state === 'orbit' && dist(x, y, s.x, s.y) < 38) { s.state = 'drag'; this.dragS = s; sfx('spark'); return; }
+    if (this.final && !this.final.result && this.final.state !== 'rise' && dist(x, y, this.final.x, this.final.y) < 60 * this.bs) { this.final.hold = true; this.final.ox = this.final.x - x; this.final.oy = this.final.y - y; this.final.touched = true; return; }
+  }
+  move(x, y, dx, dy) {
+    const sp = this.spark;
+    if (sp && sp.state === 'drag') { sp.x = x; sp.y = y; return; }
+    if (this.dragS) { this.dragS.x = x; this.dragS.y = y; return; }
+    if (this.final && this.final.hold) { const [hx, hy] = this.handPos; let nx = x + this.final.ox, ny = y + this.final.oy; const d = dist(nx, ny, hx, hy), m = 230 * this.bs; if (d > m) { nx = hx + (nx - hx) / d * m; ny = hy + (ny - hy) / d * m; } this.final.x = nx; this.final.y = ny; return; }
+    if (this.spark || this.final || this.sparks) return;
+    if (!this.canRow || this.arrived) return;
+    this.acc += Math.abs(dx) + Math.abs(dy) * .4;
+    if (this.acc > 55) { this.acc = 0; this.stroke(); }
+  }
+  stroke() {
+    this.v = Math.min(this.v + 62, 175); this.strokeT = 0; sfx('splash'); sfx('oar');
+    const [x, y] = this.bl(-20, 6);
+    for (let i = 0; i < 12; i++) emit({ x: x + rnd(-10, 10), y, vx: rnd(-80, 20), vy: rnd(-120, -40), g: 420, life: rnd(.5, .9), size: rnd(1.5, 2.6), type: 'drop', col: mix(P.seaHi, [255, 255, 255], .4), a: .8 });
+    emit({ x, y: y + 2, life: 1.2, size: 14, type: 'ring', col: P.seaHi, a: .7 });
+  }
+  up(x, y, dur, moved) {
+    const sp = this.spark;
+    if (sp && sp.state === 'drag') {
+      const [mx, my] = this.motherPos();
+      if (dist(x, y, mx, my) < 52 * this.bs) { sp.state = 'take'; sp.k = .6; }
+      else if (y < this.hz * .62 || IN.vy < -900) { sp.state = 'free'; sp.vy = Math.min(-120, IN.vy * .5); sfx('free'); }
+      else sp.state = 'float';
+      return;
+    }
+    if (this.dragS) { const s = this.dragS; this.dragS = null; if (y < this.hz * .8 || IN.vy < -900) { s.state = 'gone'; s.vy = -100; sfx('free'); } else s.state = 'orbit'; return; }
+    const f = this.final;
+    if (f && f.hold) { f.hold = false; const [hx, hy] = this.handPos; if (f.y < hy - 120 * this.bs || (IN.vy < -700 && f.y < hy - 50)) { f.state = 'rise'; f.vy = -40; sfx('free'); } }
+  }
+  tap(x, y) {
+    if (this.final) return;
+    const [nx, ny] = this.bl(6, -50);
+    if (dist(x, y, nx, ny) < 30 * this.bs) { this.nour.poke(); for (let i = 0; i < 8; i++) emit({ x: nx, y: ny, vx: rnd(-40, 40), vy: rnd(-60, -10), life: 1, size: 1.8, col: P.acc }); return; }
+    const [mx, my] = this.motherPos();
+    if (dist(x, y, mx, my) < 34 * this.bs) { this.motherPulse = 1; sfx('hum'); if (this.onMother) this.onMother(); return; }
+    if (this.passenger && !this.drift) { const [px, py] = this.passPos(); if (dist(x, y, px, py) < 40 * this.bs) { if (this.onPassenger) { const f = this.onPassenger; this.onPassenger = null; f(); } else sfx('chime', 81); return; } }
+    if (this.paper && !this.paper.got) { const sx = this.paper.wx - this.bx + this.bsx, sy = this.hz + (VH - this.hz) * .22 + waveY(this.paper.wx, this.t) * .6; if (dist(x, y, sx, sy) < 40) { this.paper.got = true; this.paper.gx = sx; this.paper.gy = sy; this.paper.gt = 0; if (this.onPaper) this.onPaper(); return; } }
+    if (this.onDest && this.arrived) { const dx = this.destX(); if (Math.abs(x - dx) < 70 * this.bs) { const f = this.onDest; this.onDest = null; f(); return; } }
+    if (y > this.hz + 6) { emit({ x, y, life: 1.3, size: 16, type: 'ring', col: P.seaHi, a: .8 }); emit({ x, y, life: 1.6, size: 26, type: 'ring', col: P.seaHi, a: .4 }); sfx('drop'); }
+  }
+
+  /* ---------------- story hooks ---------------- */
+  sparkChoice(col) { const [px, py] = this.passPos(); this.spark = { x: px, y: py, home: [px + 10, py - 70 * this.bs], col, state: 'float', t: 0, result: null }; sfx('spark'); return this.spark; }
+  returnSparks(list) { const [mx, my] = this.motherPos(); this.sparks = list.map((s, i) => ({ id: s.id, col: s.col, x: mx, y: my, t: 0, ph: i * TAU / list.length, state: 'orbit' })); }
+  releasePassenger() { if (!this.passenger) return; const [px, py] = this.passPos(); this.drift = { col: this.passenger, sx: px + this.bx - this.bsx, t: 0, k: 0 }; this.passenger = null; sfx('whoosh'); }
+  startFinal() { this.inHands = 1; const [hx, hy] = this.handPos || this.bl(16, -30); this.final = { x: hx, y: hy, hold: false, keep: 0, beat: 0, state: 'hands', result: null, vy: 0 }; }
+
+  /* ---------------- draw ---------------- */
+  draw() {
+    const o = this.o, hz = this.hz, t = this.t, cam = this.bx;
+    drawSky(hz, { stars: o.stars, sun: o.sun, sunX: o.sunX ?? VW * .78, sunY: hz - (o.sunY ?? 60) });
+    // far souls
+    if (o.souls) for (const s of this.souls) { const x = s.x * VW, y = hz - 4 - s.y * hz * .7; glow(x + Math.sin(t * .2 + s.ph) * 6, y, 7 * s.s, s.col, .22 * o.souls * Math.sin(s.y * Math.PI)); }
+    // lightning bolt
+    if (this.bolt) { const b = this.bolt, r = seeded(b.seed | 0); ctx.strokeStyle = `rgba(230,235,255,${b.t * 2.5})`; ctx.lineWidth = 2; ctx.beginPath(); let x = b.x, y = 0; ctx.moveTo(x, y); while (y < hz) { x += (r() - .5) * 40; y += 20 + r() * 30; ctx.lineTo(x, y); } ctx.stroke(); }
+    // far land
+    drawLayer(this.Lfar, cam, .06, hz + 2, rgba(mix(P.ink, P.fog, .62)), .9);
+    if (o.town) { drawLayer(this.Ltown, cam, .1, hz + 2, rgba(mix(P.ink, P.fog, .45)), o.town); }
+    drawFog(cam, .1, hz - 120, 160, o.fogA * .8, 6);
+    drawLayer(this.Lmid, cam, .14, hz + 3, rgba(mix(P.ink, P.fog, .45)), .7);
+    const refX = o.dest === 'lighthouse' && this.lhLit ? this.destX() : (o.sun ? (o.sunX ?? VW * .78) : undefined);
+    drawSea(hz, cam, t, { storm: o.storm, refX, refA: .3 * (o.sun || this.lhLit || 0), refCol: P.sun });
+    this.drawDest();
+    // drifting passenger lantern on water
+    if (this.drift) { const d = this.drift, sx = d.sx - cam + this.bsx + d.k * 260, sy = lerp(this.boatY - 10, hz + 6, easeOut(d.k)), sc = lerp(this.bs, .25, easeOut(d.k)); drawLantern(sx, sy + waveY(sx + cam, t) * (1 - d.k), sc, { col: d.col, lit: 1 - d.k * .5, seed: 3 }); Light.add(sx, sy, 110 * sc, .8); }
+    // paper boat
+    if (this.paper) { const pb = this.paper; if (!pb.got) { const sx = pb.wx - cam + this.bsx, sy = hz + (VH - hz) * .22 + waveY(pb.wx, t) * .6; if (sx > -30 && sx < VW + 30) drawPaperBoat(sx, sy, 1.1); } else if (pb.gt < 1.5) { pb.gt += 1 / 60; drawPaperBoat(pb.gx, pb.gy - pb.gt * 40, 1.1 + pb.gt * .3, 1 - pb.gt / 1.5); } }
+    // waves of the storm (behind boat)
+    for (const w of this.waves) this.drawWave(w);
+    this.drawBoatAll();
+    drawSeaFront(this.by + 22 * this.bs, cam, t, o.storm);
+    drawParticles();
+    // foreground fog
+    drawFog(cam, .9, VH - 200, 260, o.fogA * .45, 14);
+    // spark guide
+    this.drawSparkUI();
+    // lights
+    const [mx, my] = this.motherPos(), ml = this.motherLit * this.health;
+    if (!this.noMother) Light.add(mx, my, (150 + this.motherPulse * 80) * this.bs * (.5 + ml), .95);
+    if (this.ascend) { const a = this.ascend; a.t += 1 / 60; const k = Math.min(1, a.t / 6); a.y -= (20 + a.t * 14) / 60; a.x += Math.sin(a.t) * .3; drawLantern(a.x, a.y, this.bs * (1 - k * .7), { col: LCOL.mother, lit: 1, wrap: true, rot: Math.sin(a.t * 2) * .1 }); glow(a.x, a.y, 200 * (1 - k * .5), P.sun, .35); Light.add(a.x, a.y, 260, 1); }
+    if (this.passenger) { const [px, py] = this.passPos(); Light.add(px, py, 120 * this.bs, .9); }
+    if (o.dest) { const dx = this.destX(); if (dx > -200 && dx < VW + 200) Light.add(dx, this.hz + 10, 160, .7); }
+    if (this.spark && !this.spark.result) Light.add(this.spark.x, this.spark.y, 90, 1);
+    for (const w of this.waves) { const x = this.bsx + w.x - this.bx; if (x > -100 && x < VW + 100) Light.add(x, this.by - 40 * this.bs, 140, .5); }
+    Light.render(P.dark + o.storm * .05, P.ink);
+    if (this.fingerHint > .01) { const k = (t * .8) % 1, fx = VW * .62 - k * VW * .3, fy = VH * .8; drawFinger(fx, fy, this.fingerHint * Math.sin(k * Math.PI)); }
+    drawVignette(.9);
+  }
+  drawBoatAll() {
+    const bs = this.bs, ph = this.strokeT < 1 ? this.strokeT : 0;
+    // reflection glow of lantern on water
+    const [mx, my] = this.motherPos();
+    if (!this.noMother) glow(mx, this.boatY + 18 * bs, 70 * bs, P.acc, .18 * this.motherLit);
+    drawBoat(this.bsx, this.boatY, this.rot, bs);
+    // Nour
+    const [nx, ny] = this.bl(6, -6);
+    this.nour.face = 1;
+    const handLocal = this.final || this.inHands > 0 ? [9, -26] : [14 + Math.sin(ph * TAU) * 6, -14 - Math.sin(ph * TAU) * 4];
+    this.nour.draw(nx, ny, bs * .95, { lean: this.rot + (this.strokeT < 1 ? Math.sin(ph * TAU) * .12 : 0) - this.lean * .6, hand: handLocal, sad: this.o.sad });
+    this.handPos = this.nour.handWorld(nx, ny, bs * .95);
+    if (!this.final && this.inHands <= 0 && !this.o.menu) drawOar(this.handPos[0], this.handPos[1], ph, bs, this.boatY + 10 * bs);
+    else if (this.o.menu) drawOar(this.handPos[0], this.handPos[1], 0, bs, this.boatY + 10 * bs);
+    // mother lantern on the pole or in hands
+    if (this.final) {
+      const f = this.final, [hx, hy] = this.handPos;
+      if (f.result !== 'release') {
+        ctx.strokeStyle = 'rgba(20,14,12,.8)'; ctx.lineWidth = 1.4; if (dist(f.x, f.y, hx, hy) > 30 * bs) { ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(f.x, f.y); ctx.stroke(); ctx.setLineDash([]); }
+        drawLantern(f.x, f.y - 6 * bs, bs * 1.05, { col: LCOL.mother, lit: this.motherLit * (1 + this.motherPulse * .3), wrap: true, patch: this.patch, rot: Math.sin(this.t * 2) * .05 });
+        if (f.result === 'keep') glow(f.x, f.y, 120, [210, 160, 255], .25);
+      }
+      this.mPos = [f.x, f.y];
+    } else if (!this.noMother) {
+      const [px, py] = this.bl(-40, -68);
+      if (this.inHands <= 0) { ctx.strokeStyle = 'rgba(20,14,12,.9)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(mx, my - 16 * bs); ctx.stroke(); }
+      drawLantern(mx, my - 6 * bs, bs * 1.05, { col: LCOL.mother, lit: this.motherLit * this.health * (1 + this.motherPulse * .5), wrap: true, patch: this.patch, rot: Math.sin(this.t * 1.7) * .08 + this.rot });
+    }
+    // passenger
+    if (this.passenger) { const [px, py] = this.passPos(); drawLantern(px, py - 8 * bs, bs * .9, { col: this.passenger, lit: 1, seed: 2, rot: this.rot }); if (this.onPassenger) { const k = (this.t * 1.2) % 1; ctx.strokeStyle = rgba(this.passenger, .6 * (1 - k)); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(px, py, (20 + k * 30) * bs, 0, TAU); ctx.stroke(); } }
+  }
+  drawWave(w) {
+    const rel = w.x - this.bx, x = this.bsx + rel, base = this.by + 30 * this.bs, h = 110 * this.bs * w.h;
+    if (x < -260 || x > VW + 300) return;
+    ctx.fillStyle = rgba(mix(P.sea, P.seaHi, .5), .97);
+    ctx.beginPath(); ctx.moveTo(x - 260, base); ctx.quadraticCurveTo(x - 60, base - h * .2, x - 10, base - h); ctx.quadraticCurveTo(x + 30, base - h * 1.15, x + 60, base - h * .8); ctx.quadraticCurveTo(x + 120, base - h * .2, x + 280, base); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(220,235,245,.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 30, base - h * .9); ctx.quadraticCurveTo(x + 10, base - h * 1.12, x + 55, base - h * .82); ctx.stroke();
+    for (let i = 0; i < 3; i++) if (Math.random() < .3) emit({ x: x + rnd(-20, 50), y: base - h + rnd(-6, 10), vx: rnd(-30, 30), vy: rnd(-40, 0), g: 200, life: .6, size: 2, type: 'drop', col: [220, 235, 245], a: .7 });
+    // warning shimmer
+    if (rel > 20 && rel < 600) { const k = 1 - rel / 600; glow(this.bsx, this.boatY - 40 * this.bs, 80, [255, 255, 255], .08 * k * (1 + Math.sin(this.t * 10))); }
+  }
+  drawDest() {
+    const o = this.o; if (!o.dest) return;
+    const x = this.destX(), hz = this.hz, t = this.t, bs = this.bs;
+    if (x < -400 || x > VW + 500) { if (o.dest !== 'shore' && o.dest !== 'town') return; }
+    const sy = this.by - 8 * bs + waveY(x + this.bx, t) * .6;
+    if (o.dest === 'lantern' || o.dest === 'kite' || o.dest === 'reeds') {
+      if (o.dest === 'reeds') { ctx.save(); ctx.translate(x - 300, sy + 18); ctx.fillStyle = rgba(P.ink, .95); ctx.fill(this.Lreeds.path); ctx.restore(); }
+      ctx.fillStyle = rgba(P.ink); ctx.beginPath(); ctx.ellipse(x, sy + 16 * bs, 14 * bs, 7 * bs, 0, 0, TAU); ctx.fill();
+      ctx.fillRect(x - 1.5 * bs, sy - 30 * bs, 3 * bs, 46 * bs);
+      if (o.dest === 'kite') {
+        ctx.save(); ctx.translate(x + 30 * bs, sy - 70 * bs); ctx.rotate(.5 + Math.sin(t) * .05); ctx.fillStyle = rgba(mix([210, 80, 60], P.ink, .4)); ctx.beginPath(); ctx.moveTo(0, -22 * bs); ctx.lineTo(14 * bs, 0); ctx.lineTo(0, 26 * bs); ctx.lineTo(-10 * bs, 0); ctx.closePath(); ctx.fill(); ctx.restore();
+        ctx.strokeStyle = 'rgba(240,230,210,.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 30 * bs, sy - 50 * bs); ctx.bezierCurveTo(x + 10, sy - 20, x - 20, sy - 40, x - 2, sy - 10 * bs); ctx.bezierCurveTo(x + 14, sy, x - 30, sy + 4, x - 90, sy + 14); ctx.stroke();
+      }
+      if (!this.arrivedTaken) drawLantern(x, sy - 30 * bs, bs * .9, { col: o.destCol, lit: 1, seed: 5 });
+    } else if (o.dest === 'lighthouse') {
+      const lx = x, base = hz + 30, h = 230 * bs;
+      ctx.fillStyle = rgba(mix(P.ink, P.sea, .2)); ctx.beginPath(); ctx.moveTo(lx - 120 * bs, base + 30); ctx.quadraticCurveTo(lx - 60 * bs, base - 30 * bs, lx, base - 34 * bs); ctx.quadraticCurveTo(lx + 70 * bs, base - 30 * bs, lx + 140 * bs, base + 30); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(lx - 26 * bs, base - 20 * bs); ctx.lineTo(lx - 16 * bs, base - h); ctx.lineTo(lx + 16 * bs, base - h); ctx.lineTo(lx + 26 * bs, base - 20 * bs); ctx.fill();
+      ctx.fillStyle = rgba(mix(P.ink, P.fog, .15)); for (let i = 1; i < 4; i++) ctx.fillRect(lx - 24 * bs + i * 2 * bs, base - 20 * bs - i * h * .22, 48 * bs - i * 4 * bs, 8 * bs);
+      ctx.fillStyle = rgba(P.ink); ctx.fillRect(lx - 22 * bs, base - h - 6 * bs, 44 * bs, 6 * bs); ctx.beginPath(); ctx.moveTo(lx - 16 * bs, base - h - 36 * bs); ctx.lineTo(lx, base - h - 54 * bs); ctx.lineTo(lx + 16 * bs, base - h - 36 * bs); ctx.fill();
+      const ly = base - h - 22 * bs; this.lhX = lx; this.lhY = ly;
+      ctx.fillStyle = this.lhLit ? rgba(mix(P.acc, [255, 255, 255], .5), .95) : 'rgba(40,50,55,.9)'; ctx.fillRect(lx - 13 * bs, ly - 12 * bs, 26 * bs, 22 * bs);
+      if (this.lhLit) {
+        glow(lx, ly, 140 * this.lhLit, P.acc, .9 * this.lhLit); Light.add(lx, ly, 300 * this.lhLit, 1);
+        const a = Math.sin(this.beamA) * .9; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(lx, ly); ctx.rotate(Math.PI + a * .6);
+        const g = ctx.createLinearGradient(0, 0, VW, 0); g.addColorStop(0, rgba(P.acc, .35 * this.lhLit)); g.addColorStop(1, rgba(P.acc, 0));
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(VW * 1.2, -90); ctx.lineTo(VW * 1.2, 90); ctx.closePath(); ctx.fill(); ctx.restore();
+      }
+      ctx.strokeStyle = rgba(P.ink); ctx.lineWidth = 1.5; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(lx + i * 6 * bs, ly - 12 * bs); ctx.lineTo(lx + i * 6 * bs, ly + 10 * bs); ctx.stroke(); }
+    } else if (o.dest === 'shore' || o.dest === 'town') {
+      const sx = x - 120 * bs, k = clamp(1 - (x - VW) / 900, 0, 1);
+      ctx.save(); ctx.globalAlpha = k;
+      ctx.fillStyle = rgba(mix(P.ink, P.fog, .3)); ctx.beginPath(); ctx.moveTo(sx, hz + 40); ctx.quadraticCurveTo(sx + 80, hz - 8, sx + 260, hz - 14); ctx.lineTo(VW + 600, hz - 18); ctx.lineTo(VW + 600, hz + 60); ctx.closePath(); ctx.fill();
+      if (o.dest === 'town') {
+        ctx.save(); ctx.translate(sx + 180, hz - 12); ctx.fillStyle = rgba(mix(P.ink, P.fog, .25)); ctx.fill(this.Ltown.path); ctx.fillStyle = 'rgba(255,214,140,.9)'; for (const w of this.Ltown.wins) if (w[4] < .4) { ctx.fillRect(w[0], w[1] * .55, w[2] * .7, w[3] * .7); glow(w[0], w[1] * .55, 12, [255, 200, 120], .3); } ctx.restore();
+        // pier
+        ctx.fillStyle = rgba(P.ink); ctx.fillRect(sx - 40, hz + 26, 200, 6); for (let i = 0; i < 6; i++) ctx.fillRect(sx - 36 + i * 36, hz + 26, 4, 30);
+      } else {
+        for (let i = 0; i < 14; i++) { const lx = sx + 120 + i * 50 + Math.sin(i * 3.1) * 20, ly = hz - 30 - ((t * 14 + i * 37) % 200); glow(lx, ly, 14, pick(SOUL_COLS), .5); }
+        glow(sx + 300, hz - 20, 260, P.sun, .4);
+      }
+      ctx.restore();
+    }
+  }
+  drawSparkUI() {
+    const sp = this.spark, bs = this.bs;
+    if (sp && !sp.result) {
+      const [mx, my] = this.motherPos();
+      if (sp.state === 'float') {
+        const k = (this.t * .7) % 1;
+        ctx.save(); ctx.setLineDash([2, 7]); ctx.lineWidth = 1.4; ctx.strokeStyle = rgba(P.acc, .35);
+        ctx.beginPath(); ctx.moveTo(sp.x, sp.y); ctx.quadraticCurveTo((sp.x + mx) / 2, sp.y - 30, mx, my); ctx.stroke();
+        ctx.strokeStyle = rgba(sp.col, .35); ctx.beginPath(); ctx.moveTo(sp.x, sp.y); ctx.lineTo(sp.x + 6, this.hz * .35); ctx.stroke(); ctx.restore();
+        glow(sp.x + 6, lerp(sp.y, this.hz * .3, k), 10, sp.col, .6 * (1 - k));
+        glow(lerp(sp.x, mx, k), lerp(sp.y, my, k) - Math.sin(k * Math.PI) * 15, 8, P.acc, .5 * (1 - k));
+        // the mother lantern "breathes" invitingly
+        glow(mx, my, 60 + Math.sin(this.t * 5) * 14, P.acc, .25);
+      }
+      glow(sp.x, sp.y, 34, sp.col, .9); glow(sp.x, sp.y, 9, [255, 255, 255], 1);
+    }
+    if (this.sparks) for (const s of this.sparks) { if (s.y < -50) continue; glow(s.x, s.y, 26, s.col, .85); glow(s.x, s.y, 7, [255, 255, 255], .9); }
+    if (this.final && !this.final.result) {
+      const f = this.final, [hx, hy] = this.handPos;
+      // two quiet invitations: the heart (hold) and the light above (open your hand)
+      const beat = Math.pow(Math.max(0, Math.sin(this.t * 3.2)), 8);
+      glow(hx - 6 * bs, hy - 18 * bs, 30 + beat * 20, [255, 120, 110], .25 + beat * .3);
+      const k = (this.t * .5) % 1; glow(f.x, lerp(f.y - 40, this.hz - 80, k), 10, P.sun, .5 * (1 - k));
+      if (f.hold) { ctx.strokeStyle = rgba([255, 150, 140], .6); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(f.x, f.y, 44 * bs, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(f.keep / 4, 0, 1)); ctx.stroke(); }
+    }
+  }
+}
+/* =====================================================================
+   WalkScene — exploring a memory (tap to walk, tap objects)
+   ===================================================================== */
+class WalkScene {
+  constructor(o) {
+    this.o = Object.assign({ width: 1700, ground: .76, startX: 120, items: [], ghosts: [], world: 'bakery', boat: null, ns: 1.45, wind: 20 }, o);
+    this.nour = new Nour(); this.nour.pose = 'stand'; this.nx = this.o.startX; this.tx = this.nx; this.camX = 0; this.busy = false; this.pending = null; this.done = false; this.t = 0; this.stepT = 0; this.idle = 0; this.hintK = 0;
+    const r = this.o.world;
+    this.L1 = genTown(31, 1500, 60, 170); this.L2 = genTown(47, 1100, 40, 120); this.L3 = genHills(13, 2200, 30, 0, 4); this.L4 = genTrees(5, 1400, 9, 70, 140); this.Lgrass = genReeds(9, 500, 120, 26);
+    this.Ldune = genHills(22, 1800, 40, 0, 3);
+  }
+  resize() { this.gy = VH * this.o.ground; this.ns = Math.min(VH / 720 * 1.45, VW / 300); }
+  itemPos(it) { return [it.x - this.camX, this.gy + (it.y || -40) * this.ns / 1.45]; }
+  tap(x, y) {
+    if (this.busy || this.done) return; this.idle = 0;
+    const wx = x + this.camX;
+    const b = this.o.boat; if (b && !b.got) { const by = this.gy + b.dy * this.ns / 1.45; if (dist(wx, y, b.x, by) < 36) { this.go(b.x, { boat: true }); return; } }
+    for (const g of this.o.ghosts) { if (Math.abs(wx - g.x) < 30 && y < this.gy && y > this.gy - 120 * this.ns / 1.45 && !g.item) { g.react = 1; sfx('chime', pick([74, 77, 81])); } }
+    let best = null, bd = 1e9;
+    for (const it of this.o.items) { if (it.hidden || (it.exit && !this.exitOpen())) continue; const [ix, iy] = this.itemPos(it); const d = Math.hypot((x - ix) * .8, y - iy); if (d < (it.r || 62) && d < bd) { best = it; bd = d; } }
+    if (best) { this.go(best.x, best); return; }
+    this.go(clamp(wx, 40, this.o.width - 40), null);
+    emit({ x: wx, y: this.gy + 4, life: .9, size: 10, type: 'ring', col: P.acc, a: .6, world: true });
+  }
+  go(x, pending) { this.tx = clamp(x + (pending && !pending.boat ? (this.nx < x ? -34 : 34) : 0), 30, this.o.width - 30); if (pending && pending.exit) this.tx = clamp(x - 30, 30, this.o.width - 30); this.pending = pending; }
+  exitOpen() { return this.o.items.every(i => i.exit || i.optional || i.seen); }
+  update(dt) {
+    this.t += dt; this.idle += dt; this.nour.update(dt, this.o.wind);
+    const d = this.tx - this.nx;
+    if (Math.abs(d) > 2 && !this.busy) {
+      const sp = 150 * this.ns / 1.45; this.nx += Math.sign(d) * Math.min(Math.abs(d), sp * dt); this.nour.face = Math.sign(d); this.nour.pose = 'walk'; this.nour.walk += dt * 9;
+      this.stepT -= dt; if (this.stepT <= 0) { this.stepT = .34; sfx('step'); emit({ x: this.nx, y: this.gy, vx: rnd(-10, 10), vy: rnd(-12, -4), life: .6, size: 1.6, col: mix(P.fog, P.ink, .3), a: .5, world: true, add: false }); }
+    } else {
+      this.nour.pose = 'stand';
+      if (this.pending && !this.busy) {
+        const it = this.pending; this.pending = null;
+        if (it.boat) { this.o.boat.got = true; this.busy = true; this.boatAnim = 0; (async () => { try { if (this.o.onBoat) await this.o.onBoat(); } catch (e) { if (e !== ABORT) console.error(e); } this.busy = false; })(); }
+        else { this.nour.face = Math.sign(it.x - this.nx) || this.nour.face; this.busy = true; (async () => { try { if (it.on) await it.on(it, this); } catch (e) { if (e !== ABORT) console.error(e); } it.seen = true; this.busy = false; if (it.exit) this.done = true; })(); }
+      }
+    }
+    const target = clamp(this.nx - VW * .45, 0, Math.max(0, this.o.width - VW));
+    this.camX = damp(this.camX, target, 3, dt);
+    for (const g of this.o.ghosts) g.react = Math.max(0, (g.react || 0) - dt);
+    if (Math.random() < dt * 5) motes(1, P.acc, [this.camX, 0, this.camX + VW, this.gy, true]);
+    if (this.o.world === 'hill' && Math.random() < dt * 3) emit({ x: this.camX + VW + 10, y: rnd(this.gy * .3, this.gy), vx: rnd(-160, -90), vy: rnd(-10, 20), life: 6, size: rnd(2, 4), type: 'leaf', sp: rnd(-4, 4), col: [150, 190, 90], a: .8, world: true, add: false });
+    this.hintK = damp(this.hintK, this.idle > 7 && !this.busy ? 1 : 0, 2, dt);
+  }
+  draw() {
+    const cam = this.camX, gy = this.gy, w = this.o.world, ns = this.ns;
+    this['bg_' + w](cam, gy);
+    // ghosts
+    for (const g of this.o.ghosts) { const x = g.x - cam; if (x < -100 || x > VW + 100) continue; const hands = drawPerson(x, gy + (g.dy || 0), ns / 1.45 * (g.s || 1.1), { pose: g.pose, kind: g.kind, hat: g.hat, col: g.col, a: (g.a ?? .75) * (1 + (g.react || 0) * .4), face: g.face, seed: g.seed || 0 }); if (g.extra) g.extra(x, gy, hands); }
+    // items
+    for (const it of this.o.items) {
+      if (it.hidden || (it.exit && !this.exitOpen())) continue;
+      const [ix, iy] = this.itemPos(it); if (ix < -80 || ix > VW + 80) continue;
+      if (it.draw) it.draw(ix, iy, this);
+      const pulse = .5 + .5 * Math.sin(this.t * 2.4 + it.x);
+      const a = it.seen ? .18 : .55 + pulse * .35;
+      glow(ix, iy, (it.exit ? 46 : 28) + pulse * 8, it.exit ? [255, 240, 200] : P.acc, a * .6);
+      ctx.strokeStyle = rgba(it.exit ? [255, 240, 200] : P.acc, a * .7); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(ix, iy, 12 + pulse * 5, 0, TAU); ctx.stroke();
+      if (!it.seen) { ctx.fillStyle = rgba([255, 255, 255], .7 * a); ctx.beginPath(); ctx.arc(ix, iy, 2.2, 0, TAU); ctx.fill(); }
+    }
+    // hidden paper boat (no highlight — a reward for curious eyes)
+    const b = this.o.boat;
+    if (b) { const bx = b.x - cam, by = gy + b.dy * ns / 1.45; if (!b.got) drawPaperBoat(bx, by, .8 * ns / 1.45, .9); else if (this.boatAnim !== undefined && this.boatAnim < 1.6) { this.boatAnim += 1 / 60; drawPaperBoat(bx, by - this.boatAnim * 50, .8 + this.boatAnim * .4, 1 - this.boatAnim / 1.6); } }
+    // Nour
+    this.nour.draw(this.nx - cam, gy, ns);
+    Light.add(this.nx - cam, gy - 40 * ns, 140 * ns, .55);
+    // foreground per world
+    if (this['fg_' + w]) this['fg_' + w](cam, gy);
+    drawParticles(cam, 0);
+    // dream edges of the memory
+    const eg = ctx.createLinearGradient(0, 0, 90, 0); eg.addColorStop(0, C('fog', cam < 40 ? .55 : 0)); eg.addColorStop(1, C('fog', 0)); ctx.fillStyle = eg; ctx.fillRect(0, 0, 90, VH);
+    const end = this.o.width - cam - VW; const eg2 = ctx.createLinearGradient(VW - 90, 0, VW, 0); eg2.addColorStop(0, C('fog', 0)); eg2.addColorStop(1, C('fog', end < 40 ? .55 : 0)); ctx.fillStyle = eg2; ctx.fillRect(VW - 90, 0, 90, VH);
+    Light.render(P.dark, P.ink);
+    if (this.hintK > .02) { const it = this.o.items.find(i => !i.seen && !i.hidden && !i.exit) || this.o.items.find(i => i.exit); if (it) { const [ix, iy] = this.itemPos(it); const k = (this.t % 1.6) / 1.6; drawFinger(clamp(ix, 30, VW - 30), iy + 30, this.hintK * .8, Math.sin(k * Math.PI)); } }
+    drawVignette(.85);
+  }
+  /* ---------- memory worlds ---------- */
+  bg_bakery(cam, gy) {
+    drawSky(gy, { sun: .7, sunX: VW * .8 - cam * .02, sunY: gy - 40, sunR: 30 });
+    drawLayer(this.L1, cam, .15, gy - 50, rgba(mix(P.ink, P.fog, .6)), .9);
+    drawFog(cam, .2, gy - 230, 200, .5);
+    drawLayer(this.L2, cam, .45, gy - 6, rgba(mix(P.ink, P.fog, .3)));
+    // lit windows of mid layer
+    let ox = -((cam * .45) % this.L2.w); if (ox > 0) ox -= this.L2.w;
+    for (let x = ox; x < VW; x += this.L2.w) for (const wn of this.L2.wins) if (wn[4] < .25) { ctx.fillStyle = 'rgba(255,200,120,.75)'; ctx.fillRect(x + wn[0], gy - 6 + wn[1] * .8, wn[2], wn[3]); }
+    // street ground
+    const g = ctx.createLinearGradient(0, gy, 0, VH); g.addColorStop(0, rgba(mix(P.ink, P.bot, .25))); g.addColorStop(1, rgba(P.ink)); ctx.fillStyle = g; ctx.fillRect(0, gy, VW, VH - gy);
+    ctx.strokeStyle = rgba(P.acc, .08); for (let i = 0; i < 40; i++) { const x = ((i * 97) - cam) % (VW + 200); ctx.beginPath(); ctx.moveTo(x, gy + 6 + (i % 3) * 10); ctx.lineTo(x + 40, gy + 6 + (i % 3) * 10); ctx.stroke(); }
+    // bakery facade near x=1150..1600
+    const bx = 1120 - cam, h = 230 * this.ns / 1.45;
+    ctx.fillStyle = rgba(mix(P.ink, P.bot, .12)); ctx.fillRect(bx, gy - h, 520, h);
+    ctx.fillStyle = rgba(P.ink); ctx.beginPath(); ctx.moveTo(bx - 20, gy - h); ctx.lineTo(bx + 540, gy - h); ctx.lineTo(bx + 520, gy - h - 16); ctx.lineTo(bx, gy - h - 16); ctx.fill();
+    // oven window
+    const ow = bx + 80, oy = gy - h * .62; const fl = .8 + Math.sin(TIME * 9) * .08 + Math.sin(TIME * 13) * .06;
+    ctx.fillStyle = rgba([255, 150, 60], .9 * fl); ctx.beginPath(); ctx.moveTo(ow, oy + 80); ctx.lineTo(ow, oy + 20); ctx.arc(ow + 50, oy + 20, 50, Math.PI, 0); ctx.lineTo(ow + 100, oy + 80); ctx.closePath(); ctx.fill();
+    glow(ow + 50, oy + 40, 160 * fl, [255, 140, 50], .55); Light.add(ow + 50, oy + 40, 260 * fl, 1);
+    // door
+    ctx.fillStyle = 'rgba(255,190,110,.85)'; ctx.fillRect(bx + 360, gy - h * .55, 70, h * .55); glow(bx + 395, gy - h * .3, 90, [255, 180, 90], .4); Light.add(bx + 395, gy - h * .3, 160, .9);
+    // sign
+    ctx.fillStyle = rgba(mix([90, 60, 40], P.ink, .3)); ctx.fillRect(bx + 190, gy - h + 18, 150, 30); ctx.fillStyle = 'rgba(255,220,170,.8)'; ctx.font = '600 15px ' + (LANG === 'ar' ? 'serif' : 'Georgia'); ctx.textAlign = 'center'; ctx.fillText(LANG === 'ar' ? 'سليم وحفيده' : 'SALEEM & GRANDSON', bx + 265, gy - h + 39); ctx.textAlign = 'start';
+    // flour sacks around x=700
+    const sx = 690 - cam; ctx.fillStyle = rgba(mix([230, 215, 190], P.ink, .35)); for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(sx + i * 30, gy - 18 - (i === 1 ? 24 : 0), 20, 22, 0, 0, TAU); ctx.fill(); }
+  }
+  fg_bakery(cam, gy) { ctx.fillStyle = rgba(P.ink, .9); for (const x0 of [300, 980, 1700]) { const x = x0 - cam * 1.25; ctx.fillRect(x, gy - 260, 6, 300); ctx.fillRect(x - 14, gy - 262, 34, 4); glow(x + 3, gy - 250, 30, [255, 190, 110], .5); } }
+  bg_roof(cam, gy) {
+    drawSky(gy, { stars: 1 });
+    glow(VW * .25, gy * .25, 40, [230, 235, 255], .8); ctx.fillStyle = 'rgba(235,240,255,.9)'; ctx.beginPath(); ctx.arc(VW * .25, gy * .25, 14, 0, TAU); ctx.fill(); ctx.fillStyle = C('top'); ctx.beginPath(); ctx.arc(VW * .25 + 6, gy * .25 - 3, 12, 0, TAU); ctx.fill();
+    drawLayer(this.Ldune, cam, .08, gy - 40, rgba(mix(P.ink, P.fog, .35)), .9);
+    drawLayer(this.L1, cam, .2, gy - 20, rgba(mix(P.ink, P.fog, .15)));
+    let ox = -((cam * .2) % this.L1.w); if (ox > 0) ox -= this.L1.w;
+    for (let x = ox; x < VW; x += this.L1.w) for (const wn of this.L1.wins) if (wn[4] < .12) { ctx.fillStyle = 'rgba(255,214,150,.6)'; ctx.fillRect(x + wn[0], gy - 20 + wn[1], wn[2] * .7, wn[3] * .7); }
+    // rooftop floor & parapet
+    ctx.fillStyle = rgba(mix(P.ink, P.bot, .15)); ctx.fillRect(0, gy, VW, VH - gy);
+    ctx.fillStyle = rgba(mix(P.ink, P.bot, .25)); ctx.fillRect(0, gy - 26, VW, 8);
+    for (let i = -1; i < VW / 40 + 2; i++) { const x = i * 40 - (cam % 40); ctx.fillRect(x, gy - 26, 6, 26); }
+    // water tank at 1500
+    const tx = 1500 - cam; ctx.fillStyle = rgba(mix(P.ink, P.bot, .1)); ctx.fillRect(tx - 40, gy - 150, 80, 60); ctx.fillRect(tx - 36, gy - 90, 5, 90); ctx.fillRect(tx + 31, gy - 90, 5, 90);
+    // clothesline 1150..1350
+    ctx.strokeStyle = 'rgba(200,200,220,.4)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(1120 - cam, gy - 130); ctx.quadraticCurveTo(1250 - cam, gy - 110, 1380 - cam, gy - 130); ctx.stroke();
+    ctx.fillRect(1118 - cam, gy - 130, 3, 130); ctx.fillRect(1378 - cam, gy - 130, 3, 130);
+    const dx = 1250 - cam, sw = Math.sin(TIME * 1.4) * 3; ctx.fillStyle = 'rgba(240,170,190,.75)'; ctx.beginPath(); ctx.moveTo(dx - 12, gy - 118); ctx.lineTo(dx + 12, gy - 118); ctx.lineTo(dx + 18 + sw, gy - 78); ctx.lineTo(dx - 18 + sw, gy - 78); ctx.closePath(); ctx.fill();
+    // telescope at 500
+    const te = 500 - cam; ctx.strokeStyle = rgba(mix([200, 170, 110], P.ink, .3)); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(te, gy); ctx.lineTo(te + 10, gy - 50); ctx.moveTo(te + 20, gy); ctx.lineTo(te + 10, gy - 50); ctx.stroke();
+    ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(te - 14, gy - 40); ctx.lineTo(te + 40, gy - 74); ctx.stroke(); ctx.lineCap = 'butt';
+    // stool + notebook at 900
+    const nb = 900 - cam; ctx.fillStyle = rgba(mix([120, 90, 60], P.ink, .4)); ctx.fillRect(nb - 18, gy - 34, 36, 5); ctx.fillRect(nb - 16, gy - 30, 3, 30); ctx.fillRect(nb + 13, gy - 30, 3, 30); ctx.fillStyle = 'rgba(235,225,200,.85)'; ctx.fillRect(nb - 12, gy - 39, 24, 5);
+  }
+  bg_hill(cam, gy) {
+    drawSky(gy, { sun: .9, sunX: VW * .78, sunY: gy * .28, sunR: 26 });
+    for (let i = 0; i < 5; i++) { const x = ((i * 380 - cam * .1 - TIME * 12) % (VW + 400) + VW + 400) % (VW + 400) - 200, y = 60 + i * 26; ctx.fillStyle = 'rgba(255,255,255,.55)'; for (let j = 0; j < 4; j++) { ctx.beginPath(); ctx.ellipse(x + j * 32, y - (j % 2) * 10, 40, 16, 0, 0, TAU); ctx.fill(); } }
+    drawLayer(this.L3, cam, .1, gy - 70, rgba(mix(P.ink, P.fog, .55)), .9);
+    drawLayer(this.L4, cam, .3, gy - 10, rgba(mix(P.ink, P.fog, .3)), 1, Math.sin(TIME * 1.3) * .02);
+    const g = ctx.createLinearGradient(0, gy - 20, 0, VH); g.addColorStop(0, rgba(mix([110, 150, 70], P.ink, .2))); g.addColorStop(1, rgba(mix([60, 90, 40], P.ink, .5))); ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(0, VH); for (let x = 0; x <= VW; x += 20) ctx.lineTo(x, gy - 8 + Math.sin((x + cam) * .004) * 14); ctx.lineTo(VW, VH); ctx.fill();
+    // big tree at 1300 with old kites
+    const tx = 1300 - cam; ctx.fillStyle = rgba(mix(P.ink, [40, 60, 30], .3)); ctx.fillRect(tx - 9, gy - 200, 18, 200);
+    const sw = Math.sin(TIME * 1.1) * 4;
+    for (const c of [[-50, -210, 60], [30, -230, 70], [-5, -280, 64], [60, -180, 48], [-80, -170, 44]]) { ctx.beginPath(); ctx.arc(tx + c[0] + sw, gy + c[1], c[2], 0, TAU); ctx.fill(); }
+    for (const k of [[-60, -230, '#c05a40'], [40, -260, '#4070a8'], [70, -190, '#d0a040']]) { ctx.save(); ctx.translate(tx + k[0] + sw, gy + k[1]); ctx.rotate(.4); ctx.fillStyle = k[2]; ctx.globalAlpha = .8; ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(9, 0); ctx.lineTo(0, 15); ctx.lineTo(-7, 0); ctx.fill(); ctx.restore(); }
+    // shoes 450
+    const sx = 450 - cam; ctx.fillStyle = 'rgba(60,40,30,.9)'; ctx.beginPath(); ctx.ellipse(sx, gy - 4, 13, 5, 0, 0, TAU); ctx.ellipse(sx + 26, gy - 3, 13, 5, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(200,60,60,.9)'; ctx.beginPath(); ctx.ellipse(sx + 60, gy - 3, 7, 3.5, 0, 0, TAU); ctx.ellipse(sx + 76, gy - 2, 7, 3.5, 0, 0, TAU); ctx.fill();
+    // toolbox 850
+    const bx = 850 - cam; ctx.fillStyle = 'rgba(120,70,40,.95)'; ctx.fillRect(bx - 22, gy - 20, 44, 20); ctx.strokeStyle = 'rgba(40,30,20,.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(bx, gy - 20, 9, Math.PI, 0); ctx.stroke();
+    ctx.strokeStyle = 'rgba(30,30,40,.8)'; ctx.beginPath(); ctx.moveTo(bx + 20, gy - 2); ctx.lineTo(bx + 60, gy - 40); ctx.moveTo(bx + 30, gy - 2); ctx.lineTo(bx + 55, gy - 48); ctx.stroke();
+  }
+  fg_hill(cam, gy) { drawLayer(this.Lgrass, cam, 1.2, gy + 26, rgba(mix([50, 80, 30], P.ink, .4)), 1, Math.sin(TIME * 2.2) * .12); }
+  bg_lighthouse(cam, gy) {
+    // stone interior
+    const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, rgba(mix(P.ink, P.bot, .12))); g.addColorStop(1, rgba(P.ink)); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+    ctx.strokeStyle = rgba(P.fog, .07); ctx.lineWidth = 1;
+    for (let r = 0; r < 14; r++) { const y = gy - r * 34; const off = (r % 2) * 40 - (cam * .9) % 80; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(VW, y); ctx.stroke(); for (let x = off - 80; x < VW; x += 80) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 34); ctx.stroke(); } }
+    // window with sea 950
+    const wx = 950 - cam * .9, wy = gy - 230; ctx.fillStyle = rgba(P.bot, .8); ctx.beginPath(); ctx.moveTo(wx - 50, wy + 120); ctx.lineTo(wx - 50, wy + 40); ctx.arc(wx, wy + 40, 50, Math.PI, 0); ctx.lineTo(wx + 50, wy + 120); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = rgba(P.sea, .9); ctx.fillRect(wx - 50, wy + 82, 100, 38); glow(wx, wy + 60, 120, P.fog, .25); Light.add(wx, wy + 60, 200, .8);
+    ctx.fillStyle = rgba(mix(P.ink, P.bot, .2)); ctx.fillRect(wx - 60, wy + 120, 120, 10);
+    // spiral stairs at 1450
+    const sx = 1450 - cam; ctx.fillStyle = rgba(mix(P.ink, P.bot, .22)); for (let i = 0; i < 10; i++) ctx.fillRect(sx - 40 + Math.sin(i * .7) * 40, gy - i * 34, 70, 9);
+    glow(sx, gy - 380, 160, P.acc, .25);
+    ctx.fillStyle = rgba(mix(P.ink, P.bot, .3)); ctx.fillRect(0, gy, VW, VH - gy);
+    // desk + logbook 400
+    const dx = 400 - cam; ctx.fillStyle = rgba(mix([80, 60, 40], P.ink, .4)); ctx.fillRect(dx - 40, gy - 50, 80, 6); ctx.fillRect(dx - 36, gy - 44, 5, 44); ctx.fillRect(dx + 31, gy - 44, 5, 44);
+    ctx.fillStyle = 'rgba(220,205,170,.85)'; ctx.fillRect(dx - 18, gy - 56, 36, 6); glow(dx + 30, gy - 64, 50, [255, 200, 120], .35); Light.add(dx + 30, gy - 64, 130, .9);
+    ctx.fillStyle = 'rgba(255,200,120,.9)'; ctx.fillRect(dx + 27, gy - 70, 5, 12);
+    // coat on hook 800
+    const cx = 800 - cam; ctx.fillStyle = 'rgba(40,64,104,.9)'; ctx.beginPath(); ctx.moveTo(cx, gy - 160); ctx.quadraticCurveTo(cx - 30, gy - 150, cx - 26, gy - 70); ctx.lineTo(cx + 26, gy - 70); ctx.quadraticCurveTo(cx + 30, gy - 150, cx, gy - 160); ctx.fill(); ctx.fillStyle = 'rgba(30,22,20,.9)'; ctx.fillRect(cx - 2, gy - 168, 4, 10);
+    // chalk drawing 1150 at child height
+    const ch = 1150 - cam; ctx.strokeStyle = 'rgba(240,240,235,.6)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(ch - 30, gy - 40); ctx.quadraticCurveTo(ch, gy - 26, ch + 30, gy - 42); ctx.stroke();
+    ctx.beginPath(); ctx.arc(ch - 8, gy - 66, 6, 0, TAU); ctx.moveTo(ch - 8, gy - 60); ctx.lineTo(ch - 8, gy - 42); ctx.stroke(); ctx.beginPath(); ctx.arc(ch + 12, gy - 54, 4, 0, TAU); ctx.moveTo(ch + 12, gy - 50); ctx.lineTo(ch + 12, gy - 40); ctx.moveTo(ch + 12, gy - 46); ctx.lineTo(ch + 26, gy - 36); ctx.stroke();
+  }
+}
+/* =====================================================================
+   Minigames — each one is a memory being re-lived
+   ===================================================================== */
+
+/* ---------- 1a. Kneading: tap when the ring meets the dough ---------- */
+class KneadGame {
+  constructor() { this.t = 0; this.hits = 0; this.need = 10; this.period = 1.35; this.sq = 0; this.lastBeat = -1; this.done = false; this.fb = []; this.wob = 0; this.started = false; this.misses = 0; }
+  resize() { this.cx = VW / 2; this.cy = VH * .56; this.R = Math.min(VW, VH) * .16; }
+  phase() { return (this.t % this.period) / this.period; }
+  down(x, y) {
+    if (this.done) return;
+    const ph = this.phase(), beat = Math.floor(this.t / this.period), e = Math.min(ph, 1 - ph) * this.period;
+    const b = ph > .5 ? beat + 1 : beat;
+    if (e < .2 && b !== this.lastBeat) {
+      this.lastBeat = b; this.hits++; this.sq = 1; sfx('knead'); sfx('chime', [65, 69, 72, 74, 77, 81, 84, 86][Math.min(7, this.hits - 1)]); shake(2.5);
+      for (let i = 0; i < 18; i++) emit({ x: this.cx + rnd(-this.R, this.R), y: this.cy - this.R * .3, vx: rnd(-80, 80), vy: rnd(-120, -30), g: 160, drag: 1, life: rnd(.8, 1.6), size: rnd(1.5, 3), col: [250, 240, 220], a: .8, add: false });
+      this.fb.push({ t: 1, good: true });
+      if (this.hits >= this.need) { this.done = true; sfx('win'); }
+    } else { this.wob = 1; this.misses++; sfx('miss'); this.fb.push({ t: 1, good: false }); }
+  }
+  update(dt) {
+    this.t += dt; this.sq = Math.max(0, this.sq - dt * 3); this.wob = Math.max(0, this.wob - dt * 2.5);
+    for (const f of this.fb) f.t -= dt * 1.4; this.fb = this.fb.filter(f => f.t > 0);
+    if (Math.random() < dt * 6) motes(1, [255, 200, 120], [0, 0, VW, VH]);
+  }
+  draw() {
+    const { cx, cy, R } = this;
+    const g = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(VW, VH)); g.addColorStop(0, rgba(mix(P.bot, P.ink, .3))); g.addColorStop(1, rgba(P.ink)); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+    // wooden table
+    ctx.fillStyle = rgba(mix([110, 70, 40], P.ink, .35)); ctx.beginPath(); ctx.ellipse(cx, cy + R * .4, R * 2.6, R * .9, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.2)'; for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.ellipse(cx, cy + R * .4, R * (2.6 - i * .35), R * (.9 - i * .12), 0, 0, TAU); ctx.stroke(); }
+    // baker's ghost hands kneading in sync (opposite side)
+    drawPerson(cx + R * 2.1, cy + R * 1.2, R / 60, { pose: 'knead', kind: 'old', hat: 'baker', col: [255, 170, 90], a: .45, face: -1, seed: -this.t + this.t });
+    // dough
+    const rough = (1 - this.hits / this.need) * .45, sq = easeOut(this.sq), wob = this.wob;
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(1 + sq * .25, 1 - sq * .22);
+    const dg = ctx.createRadialGradient(-R * .3, -R * .4, 4, 0, 0, R * 1.2); dg.addColorStop(0, '#fff6e6'); dg.addColorStop(1, rgba(mix([235, 210, 170], [255, 240, 220], this.hits / this.need)));
+    ctx.fillStyle = dg; ctx.beginPath();
+    for (let i = 0; i <= 48; i++) { const a = i / 48 * TAU; const r = R * (1 + rough * .14 * Math.sin(a * 5 + 1.3) + rough * .08 * Math.sin(a * 9) + wob * .08 * Math.sin(a * 6 + this.t * 30)); const x = Math.cos(a) * r, y = Math.sin(a) * r * .78; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    ctx.fill(); ctx.restore();
+    glow(cx, cy, R * 2, [255, 200, 130], .25 + this.hits / this.need * .3);
+    // the ring
+    if (!this.done) {
+      const ph = this.phase(), rr = R + R * 1.7 * (1 - ph), near = Math.min(ph, 1 - ph) < .15;
+      ctx.strokeStyle = rgba(near ? [255, 230, 160] : [255, 220, 180], .25 + ph * .6); ctx.lineWidth = 2 + ph * 3;
+      ctx.beginPath(); ctx.ellipse(cx, cy, rr * 1.05, rr * .82, 0, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,240,210,.25)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(cx, cy, R * 1.05, R * .82, 0, 0, TAU); ctx.stroke();
+    }
+    // progress beads
+    for (let i = 0; i < this.need; i++) { const x = cx + (i - (this.need - 1) / 2) * 22, y = cy + R * 1.9; ctx.fillStyle = i < this.hits ? 'rgba(255,220,150,.95)' : 'rgba(255,255,255,.15)'; ctx.beginPath(); ctx.arc(x, y, 5, 0, TAU); ctx.fill(); if (i < this.hits) glow(x, y, 14, [255, 200, 120], .6); }
+    for (const f of this.fb) { ctx.fillStyle = f.good ? `rgba(255,230,170,${f.t})` : `rgba(255,140,120,${f.t * .6})`; ctx.beginPath(); ctx.arc(cx, cy - R * 1.4 - (1 - f.t) * 30, f.good ? 4 : 3, 0, TAU); ctx.fill(); }
+    drawParticles(); drawVignette(.9);
+  }
+}
+
+/* ---------- 1b. Windows: the baker's route (repeat the order) ---------- */
+class WindowsGame {
+  constructor() { this.round = 0; this.lens = [3, 4, 5, 6]; this.seq = []; this.state = 'wait'; this.t = 0; this.i = 0; this.lit = [0, 0, 0, 0, 0]; this.warm = [0, 0, 0, 0, 0]; this.done = false; this.notes = [72, 74, 76, 79, 81]; this.timer = 1.2; this.newSeq(); this.fail = 0; }
+  newSeq() { const n = this.lens[this.round]; this.seq = []; let last = -1; for (let i = 0; i < n; i++) { let k; do { k = (Math.random() * 5) | 0; } while (k === last); this.seq.push(k); last = k; } this.state = 'wait'; this.timer = 1.4; this.i = 0; }
+  resize() { const w = Math.min(VW * .92, 760); this.x0 = (VW - w) / 2; this.ww = w; this.gy = VH * .7; this.win = []; for (let i = 0; i < 5; i++) { const cx = this.x0 + w * (i + .5) / 5, h = [190, 240, 160, 220, 180][i] * Math.min(1.2, VH / 720); this.win.push({ cx, cy: this.gy - h * .62, w: Math.min(46, w / 9), h: Math.min(58, w / 7.5), house: h }); } }
+  light(k) { this.lit[k] = 1; sfx('chime', this.notes[k]); }
+  down(x, y) {
+    if (this.state !== 'input' || this.done) return;
+    for (let k = 0; k < 5; k++) { const w = this.win[k]; if (Math.abs(x - w.cx) < w.w * .9 && Math.abs(y - w.cy) < w.h * .9) {
+      this.light(k);
+      if (this.seq[this.i] === k) { this.i++; if (this.i >= this.seq.length) { for (const s of this.seq) this.warm[s] = 1; this.round++; sfx('win'); if (this.round >= this.lens.length) { this.done = true; this.state = 'end'; } else { this.state = 'pause'; this.timer = 1.8; } } }
+      else { sfx('miss'); shake(3); this.fail++; this.state = 'wait'; this.timer = 1.3; this.i = 0; }
+      return; } }
+  }
+  update(dt) {
+    this.t += dt; for (let k = 0; k < 5; k++) this.lit[k] = Math.max(0, this.lit[k] - dt * 2.2);
+    if (this.state === 'wait') { this.timer -= dt; if (this.timer <= 0) { this.state = 'show'; this.i = 0; this.timer = .2; } }
+    else if (this.state === 'show') { this.timer -= dt; if (this.timer <= 0) { if (this.i < this.seq.length) { this.light(this.seq[this.i]); this.i++; this.timer = .75; } else { this.state = 'input'; this.i = 0; } } }
+    else if (this.state === 'pause') { this.timer -= dt; if (this.timer <= 0) this.newSeq(); }
+  }
+  draw() {
+    drawSky(this.gy, { stars: .5 });
+    const g = this.gy; ctx.fillStyle = rgba(mix(P.ink, P.bot, .1)); ctx.fillRect(0, g, VW, VH - g);
+    for (let k = 0; k < 5; k++) {
+      const w = this.win[k], hw = this.ww / 5 * .46;
+      ctx.fillStyle = rgba(mix(P.ink, P.bot, .14 + k % 2 * .05)); ctx.fillRect(w.cx - hw, g - w.house, hw * 2, w.house);
+      if (k % 2 === 0) { ctx.beginPath(); ctx.arc(w.cx, g - w.house, hw * .55, Math.PI, 0); ctx.fill(); }
+      const l = Math.max(this.lit[k], this.warm[k] * .55);
+      ctx.fillStyle = rgba(mix([40, 34, 40], [255, 200, 120], l)); roundRect(w.cx - w.w / 2, w.cy - w.h / 2, w.w, w.h, 6); ctx.fill();
+      ctx.strokeStyle = rgba(P.ink); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(w.cx, w.cy - w.h / 2); ctx.lineTo(w.cx, w.cy + w.h / 2); ctx.moveTo(w.cx - w.w / 2, w.cy); ctx.lineTo(w.cx + w.w / 2, w.cy); ctx.stroke();
+      if (l > .02) { glow(w.cx, w.cy, 90 * l, [255, 190, 110], .7 * l); Light.add(w.cx, w.cy, 160 * l, l); }
+      if (this.warm[k]) { ctx.fillStyle = 'rgba(40,24,16,.8)'; ctx.beginPath(); ctx.arc(w.cx - w.w * .18, w.cy + 4, 6, 0, TAU); ctx.fill(); ctx.fillRect(w.cx - w.w * .18 - 7, w.cy + 9, 14, 14); }
+      // bread basket on the doorstep after the round
+      if (this.warm[k]) { ctx.fillStyle = 'rgba(200,150,90,.9)'; ctx.beginPath(); ctx.ellipse(w.cx + hw * .5, g - 6, 10, 5, 0, 0, TAU); ctx.fill(); }
+    }
+    // baker ghost walking along the street during "show"
+    const bx = this.state === 'show' ? this.win[this.seq[Math.max(0, this.i - 1)]].cx : this.x0 - 30 + ((this.t * 40) % (this.ww + 60));
+    drawPerson(bx, g + 2, Math.min(1.1, VH / 720), { pose: 'hold', kind: 'old', hat: 'baker', col: [255, 170, 90], a: .55 });
+    // round dots
+    for (let i = 0; i < this.lens.length; i++) { ctx.fillStyle = i < this.round ? 'rgba(255,210,140,.95)' : 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.arc(VW / 2 + (i - 1.5) * 22, VH * .12, 5, 0, TAU); ctx.fill(); }
+    if (this.state === 'input') { ctx.fillStyle = 'rgba(255,230,180,.5)'; ctx.beginPath(); ctx.arc(VW / 2, VH * .12 + 20, 2 + Math.sin(this.t * 6), 0, TAU); ctx.fill(); }
+    drawParticles(); Light.render(P.dark, P.ink); drawVignette(.9);
+  }
+}
+
+/* ---------- 2. Constellations: draw the sky she named ---------- */
+const CONST = [
+  { name: ['الإبريق', 'The Kettle'], pts: [[.30, .42], [.56, .42], [.60, .68], [.27, .68], [.43, .27], [.76, .46]], e: [[0, 1], [1, 2], [2, 3], [3, 0], [0, 4], [4, 1], [1, 5]] },
+  { name: ['الأرجوحة', 'The Swing'], pts: [[.16, .24], [.38, .26], [.62, .25], [.84, .23], [.40, .70], [.64, .70]], e: [[0, 1], [1, 2], [2, 3], [1, 4], [2, 5], [4, 5]] },
+  { name: ['ميساء', 'Maysa'], pts: [[.5, .2], [.5, .36], [.27, .44], [.73, .44], [.5, .6], [.38, .82], [.62, .82]], e: [[0, 1], [1, 2], [1, 3], [1, 4], [4, 5], [4, 6]] },
+];
+class StarsGame {
+  constructor() { this.k = 0; this.t = 0; this.done = false; this.load(); this.wrong = []; }
+  load() { const c = CONST[this.k]; this.c = c; this.edges = new Set(); this.from = -1; this.ghost = 4; this.idle = 0; this.complete = 0; const r = seeded(40 + this.k); this.dim = []; for (let i = 0; i < 26; i++) { let p; let ok; let tries = 0; do { p = [r(), r()]; ok = c.pts.every(q => Math.hypot(q[0] - p[0], q[1] - p[1]) > .1); } while (!ok && ++tries < 40); this.dim.push(p); } }
+  resize() { this.sz = Math.min(VW * .9, VH * .62); this.ox = (VW - this.sz) / 2; this.oy = VH * .42 - this.sz / 2; }
+  sp(p) { return [this.ox + p[0] * this.sz, this.oy + p[1] * this.sz]; }
+  hit(x, y) { let best = -1, bd = 30; this.c.pts.forEach((p, i) => { const [sx, sy] = this.sp(p), d = dist(x, y, sx, sy); if (d < bd) { bd = d; best = i; } }); return best; }
+  key(a, b) { return a < b ? a + '-' + b : b + '-' + a; }
+  isEdge(a, b) { return this.c.e.some(e => (e[0] === a && e[1] === b) || (e[0] === b && e[1] === a)); }
+  down(x, y) { if (this.complete) return; this.from = this.hit(x, y); this.px = x; this.py = y; if (this.from >= 0) sfx('line', 76); }
+  move(x, y) {
+    this.px = x; this.py = y; if (this.from < 0 || this.complete) return;
+    const h = this.hit(x, y);
+    if (h >= 0 && h !== this.from) {
+      if (this.isEdge(this.from, h) && !this.edges.has(this.key(this.from, h))) { this.edges.add(this.key(this.from, h)); sfx('line', [72, 74, 76, 79, 81, 84, 86][this.edges.size % 7]); this.idle = 0; const [sx, sy] = this.sp(this.c.pts[h]); for (let i = 0; i < 10; i++) emit({ x: sx, y: sy, vx: rnd(-50, 50), vy: rnd(-50, 50), drag: 3, life: .8, size: 2, col: [200, 220, 255] }); }
+      else if (!this.isEdge(this.from, h)) { this.wrong.push({ a: this.sp(this.c.pts[this.from]), b: this.sp(this.c.pts[h]), t: 1 }); sfx('miss'); }
+      this.from = h;
+      if (this.edges.size === this.c.e.length) { this.complete = 1; this.from = -1; sfx('win'); }
+    }
+  }
+  up() { this.from = -1; }
+  update(dt) {
+    this.t += dt; this.idle += dt; this.ghost = Math.max(0, this.ghost - dt); if (this.idle > 18 && this.ghost <= 0) { this.ghost = 3; this.idle = 6; }
+    for (const w of this.wrong) w.t -= dt * 1.5; this.wrong = this.wrong.filter(w => w.t > 0);
+    if (this.complete) { this.complete += dt; if (this.complete > 3.6) { this.k++; if (this.k >= CONST.length) this.done = true; else this.load(); } }
+  }
+  draw() {
+    drawSky(VH, { stars: .7 });
+    ctx.fillStyle = rgba(P.ink); ctx.fillRect(0, VH * .9, VW, VH * .1);
+    for (const p of this.dim) { const [x, y] = this.sp(p); ctx.fillStyle = 'rgba(220,230,255,.45)'; ctx.beginPath(); ctx.arc(x, y, 1.4, 0, TAU); ctx.fill(); }
+    // ghost hint lines
+    if (this.ghost > 0) { ctx.save(); ctx.setLineDash([3, 6]); ctx.strokeStyle = `rgba(190,215,255,${Math.min(1, this.ghost) * .35})`; ctx.lineWidth = 1.2; for (const e of this.c.e) { const a = this.sp(this.c.pts[e[0]]), b = this.sp(this.c.pts[e[1]]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); } ctx.restore(); }
+    // drawn edges
+    const cg = this.complete ? Math.min(1, this.complete) : 0;
+    ctx.lineCap = 'round';
+    for (const e of this.c.e) { if (!this.edges.has(this.key(e[0], e[1]))) continue; const a = this.sp(this.c.pts[e[0]]), b = this.sp(this.c.pts[e[1]]); ctx.strokeStyle = `rgba(200,225,255,${.7 + cg * .3})`; ctx.lineWidth = 2 + cg * 1.5; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); glow((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 40 + cg * 30, [170, 200, 255], .25 + cg * .3); }
+    for (const w of this.wrong) { ctx.strokeStyle = `rgba(255,140,140,${w.t * .5})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(w.a[0], w.a[1]); ctx.lineTo(w.b[0], w.b[1]); ctx.stroke(); }
+    if (this.from >= 0) { const a = this.sp(this.c.pts[this.from]); ctx.strokeStyle = 'rgba(220,235,255,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(this.px, this.py); ctx.stroke(); }
+    this.c.pts.forEach((p, i) => { const [x, y] = this.sp(p), tw = .75 + .25 * Math.sin(this.t * 3 + i * 1.7); glow(x, y, 22 * tw + cg * 20, [190, 215, 255], .7); ctx.fillStyle = '#f4f8ff'; ctx.beginPath(); ctx.arc(x, y, 3.2, 0, TAU); ctx.fill(); });
+    if (this.complete) { ctx.fillStyle = `rgba(220,235,255,${Math.min(1, this.complete - .3)})`; ctx.font = `${Math.round(Math.min(42, VW / 10))}px ${LANG === 'ar' ? 'serif' : 'Georgia'}`; ctx.textAlign = 'center'; ctx.fillText(tr(this.c.name), VW / 2, this.oy + this.sz + 46); ctx.textAlign = 'start'; }
+    // Huda on the roof, pointing
+    drawPerson(VW * .12, VH * .9, Math.min(1, VH / 720), { pose: 'point', hat: 'scarf', col: [170, 205, 255], a: .5 });
+    drawParticles(); drawVignette(.9);
+  }
+}
+
+/* ---------- 3. Kite: give it string ---------- */
+class KiteGame {
+  constructor(dur = 52) { this.t = 0; this.dur = dur; this.ky = 0; this.vy = 0; this.objs = []; this.spawnR = .8; this.spawnB = 4; this.got = 0; this.hitB = 0; this.done = false; this.spin = 0; this.tail = new Chain(10, 9); this.gust = 0; this.gustT = 6; }
+  resize() { this.kx = VW * .6; if (!this.ky) this.ky = VH * .4; this.gy = VH * .86; }
+  down(x, y) { this.ty = y; }
+  move(x, y) { this.ty = y; }
+  update(dt) {
+    this.t += dt; if (this.t >= this.dur && !this.done) { this.done = true; sfx('win'); }
+    const target = IN.down ? clamp(this.ty, VH * .1, VH * .7) : this.ky + 30;
+    this.gustT -= dt; if (this.gustT < 0) { this.gustT = rnd(5, 8); this.gust = rnd(-1, 1) > 0 ? -1 : 1; sfx('whoosh'); }
+    this.gust *= Math.exp(-1.2 * dt);
+    this.vy += ((target - this.ky) * 6 - this.vy * 3.2 + this.gust * 380) * dt; this.ky = clamp(this.ky + this.vy * dt, VH * .06, VH * .74);
+    this.spin = Math.max(0, this.spin - dt * 1.5);
+    if (!this.done) {
+      this.spawnR -= dt; if (this.spawnR < 0) { this.spawnR = rnd(.9, 1.5); this.objs.push({ type: 'r', x: VW + 40, y: rnd(VH * .12, VH * .66), col: pick([[255, 120, 100], [255, 210, 90], [120, 200, 255], [190, 255, 140]]), ph: rnd(TAU) }); }
+      this.spawnB -= dt; if (this.spawnB < 0 && this.t > 6) { this.spawnB = rnd(2.8, 4.2); this.objs.push({ type: 'b', x: VW + 40, y: rnd(VH * .12, VH * .66), ph: rnd(TAU) }); }
+    }
+    for (const o of this.objs) {
+      o.x -= (o.type === 'b' ? 210 : 170) * dt; if (o.type === 'b') o.y += Math.sin(this.t * 3 + o.ph) * 30 * dt;
+      if (!o.dead && dist(o.x, o.y, this.kx, this.ky) < 34) {
+        o.dead = true;
+        if (o.type === 'r') { this.got++; sfx('chime', [76, 79, 81, 84, 86][this.got % 5]); for (let i = 0; i < 14; i++) emit({ x: o.x, y: o.y, vx: rnd(-80, 80), vy: rnd(-80, 80), drag: 2, life: 1, size: 2.4, col: o.col }); }
+        else { this.hitB++; this.spin = 1; this.vy += 260; sfx('miss'); sfx('gull'); shake(4); }
+      }
+    }
+    this.objs = this.objs.filter(o => o.x > -60 && !(o.dead && o.type === 'r'));
+    const ang = Math.sin(this.t * 2) * .1 + this.spin * Math.sin(this.t * 20) * .8;
+    this.tail.update(this.kx - Math.sin(ang) * 30, this.ky + Math.cos(ang) * 30, -90, dt);
+  }
+  draw() {
+    drawSky(this.gy, { sun: .8, sunX: VW * .82, sunY: VH * .18 });
+    for (let i = 0; i < 4; i++) { const x = ((i * 300 - this.t * (30 + i * 10)) % (VW + 300) + VW + 300) % (VW + 300) - 150, y = 70 + i * 50; ctx.fillStyle = 'rgba(255,255,255,.5)'; for (let j = 0; j < 4; j++) { ctx.beginPath(); ctx.ellipse(x + j * 30, y - (j % 2) * 9, 36, 14, 0, 0, TAU); ctx.fill(); } }
+    ctx.fillStyle = rgba(mix([100, 150, 70], P.ink, .2)); ctx.beginPath(); ctx.moveTo(0, VH); for (let x = 0; x <= VW; x += 20) ctx.lineTo(x, this.gy - 10 + Math.sin(x * .006 + 1) * 14); ctx.lineTo(VW, VH); ctx.fill();
+    // father & son
+    const fx = VW * .14, hands = drawPerson(fx + 26, this.gy, Math.min(1.1, VH / 700), { pose: 'kite', kind: 'child', col: [255, 225, 140], a: .95 });
+    drawPerson(fx - 14, this.gy, Math.min(1.1, VH / 700), { pose: 'stand', col: [200, 230, 160], a: .85 });
+    // string
+    const h = hands[0]; ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(h[0], h[1]); ctx.quadraticCurveTo((h[0] + this.kx) / 2, Math.max(h[1], this.ky) + 40, this.kx, this.ky + 8); ctx.stroke();
+    // objects
+    for (const o of this.objs) {
+      if (o.type === 'r') { ctx.strokeStyle = rgba(o.col, .9); ctx.lineWidth = 3; ctx.beginPath(); for (let i = 0; i < 6; i++) { const x = o.x + i * 7, y = o.y + Math.sin(this.t * 6 + o.ph + i) * 5; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); glow(o.x + 15, o.y, 24, o.col, .5); }
+      else { ctx.strokeStyle = 'rgba(30,30,40,.85)'; ctx.lineWidth = 2.5; const w = Math.sin(this.t * 12 + o.ph) * 7; ctx.beginPath(); ctx.moveTo(o.x - 14, o.y - w); ctx.quadraticCurveTo(o.x - 6, o.y - 4, o.x, o.y); ctx.quadraticCurveTo(o.x + 6, o.y - 4, o.x + 14, o.y - w); ctx.stroke(); }
+    }
+    // tail & kite
+    this.tail.draw('rgba(255,240,220,.85)', 1.1); for (let i = 2; i < this.tail.n; i += 2) { const p = this.tail.p[i]; ctx.fillStyle = i % 4 ? '#e85a4a' : '#ffd166'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 5, 2.5, .6, 0, TAU); ctx.fill(); }
+    const ang = Math.sin(this.t * 2) * .1 + this.spin * Math.sin(this.t * 20) * .8;
+    ctx.save(); ctx.translate(this.kx, this.ky); ctx.rotate(ang);
+    ctx.fillStyle = '#e85a4a'; ctx.beginPath(); ctx.moveTo(0, -32); ctx.lineTo(22, 0); ctx.lineTo(0, 32); ctx.lineTo(-20, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.moveTo(0, -32); ctx.lineTo(22, 0); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(0, 32); ctx.lineTo(-20, 0); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(40,20,10,.6)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(0, -32); ctx.lineTo(0, 32); ctx.moveTo(-20, 0); ctx.lineTo(22, 0); ctx.stroke(); ctx.restore();
+    glow(this.kx, this.ky, 60, [255, 220, 150], .25);
+    // time thread
+    ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(VW * .2, 24); ctx.lineTo(VW * .8, 24); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,230,160,.8)'; ctx.beginPath(); ctx.moveTo(VW * .2, 24); ctx.lineTo(VW * .2 + VW * .6 * clamp(this.t / this.dur, 0, 1), 24); ctx.stroke();
+    drawParticles(); drawVignette(.6);
+  }
+}
+
+/* ---------- 4a. Mirrors: light the lighthouse ---------- */
+const MLEVELS = [
+  { c: 5, r: 5, src: [0, 2, 0], m: [[2, 2, '\\'], [2, 0, '\\'], [4, 3, '/']], tg: [[4, 0]] },
+  { c: 6, r: 6, src: [0, 0, 0], m: [[3, 0, '/'], [3, 3, '/'], [5, 3, '/'], [5, 5, '\\'], [1, 2, '/'], [4, 1, '\\'], [2, 4, '/']], tg: [[4, 3], [0, 5]] },
+  { c: 7, r: 7, src: [3, 6, 3], m: [[3, 5, '\\'], [5, 5, '\\'], [5, 2, '/'], [1, 2, '\\'], [1, 5, '/'], [0, 4, '/'], [6, 6, '\\'], [5, 0, '/']], tg: [[5, 4], [1, 4], [3, 0]] },
+];
+const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+class MirrorGame {
+  constructor() { this.k = 0; this.t = 0; this.done = false; this.load(); }
+  load() { const L = MLEVELS[this.k]; this.L = L; this.mir = L.m.map(m => ({ c: m[0], r: m[1], m: m[2], rot: m[2] === '/' ? -Math.PI / 4 : Math.PI / 4 })); this.solved = 0; this.trace(); }
+  resize() { const L = this.L; this.cs = Math.min(VW * .9 / L.c, VH * .6 / L.r, 80); this.ox = (VW - this.cs * L.c) / 2; this.oy = VH * .46 - this.cs * L.r / 2; }
+  cc(c, r) { return [this.ox + (c + .5) * this.cs, this.oy + (r + .5) * this.cs]; }
+  trace() {
+    const L = this.L; let [c, r, d] = L.src; const pts = [this.cc(c, r)]; const lit = new Set(); const seen = new Set();
+    for (let i = 0; i < 200; i++) {
+      c += DIRS[d][0]; r += DIRS[d][1];
+      if (c < 0 || r < 0 || c >= L.c || r >= L.r) { const p = this.cc(c, r); pts.push([p[0] - DIRS[d][0] * this.cs * .5, p[1] - DIRS[d][1] * this.cs * .5]); break; }
+      const st = c + ',' + r + ',' + d; if (seen.has(st)) { pts.push(this.cc(c, r)); break; } seen.add(st);
+      L.tg.forEach((t, i) => { if (t[0] === c && t[1] === r) lit.add(i); });
+      const m = this.mir.find(m => m.c === c && m.r === r);
+      if (m) { pts.push(this.cc(c, r)); if (m.m === '/') d = [3, 2, 1, 0][d]; else d = [1, 0, 3, 2][d]; }
+    }
+    this.pts = pts; this.lit = lit; this.ok = lit.size === L.tg.length;
+  }
+  down(x, y) {
+    if (this.solved) return;
+    const c = Math.floor((x - this.ox) / this.cs), r = Math.floor((y - this.oy) / this.cs);
+    const m = this.mir.find(m => m.c === c && m.r === r);
+    if (m) { m.m = m.m === '/' ? '\\' : '/'; sfx('click'); const before = this.lit.size; this.trace(); if (this.lit.size > before) sfx('chime', 79 + this.lit.size * 3); if (this.ok) { this.solved = .001; sfx('ignite'); } }
+  }
+  update(dt) {
+    this.t += dt; for (const m of this.mir) { const tr = m.m === '/' ? -Math.PI / 4 : Math.PI / 4; m.rot = damp(m.rot, tr, 14, dt); }
+    if (this.solved) { this.solved += dt; if (this.solved > 2.4) { this.k++; if (this.k >= MLEVELS.length) { this.done = true; this.solved = 0; } else { this.load(); this.resize(); this.trace(); } } }
+    if (this.resizedFor !== this.cs) { this.resizedFor = this.cs; this.trace(); }
+  }
+  draw() {
+    const L = this.L, cs = this.cs;
+    const g = ctx.createRadialGradient(VW / 2, VH * .45, 20, VW / 2, VH * .45, Math.max(VW, VH) * .8); g.addColorStop(0, rgba(mix(P.bot, P.ink, .5))); g.addColorStop(1, rgba(P.ink)); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+    // floor tiles
+    for (let c = 0; c < L.c; c++) for (let r = 0; r < L.r; r++) { const x = this.ox + c * cs, y = this.oy + r * cs; ctx.fillStyle = (c + r) % 2 ? 'rgba(255,255,255,.035)' : 'rgba(255,255,255,.06)'; ctx.fillRect(x + 1, y + 1, cs - 2, cs - 2); }
+    // beam
+    const sol = this.solved ? Math.min(1, this.solved) : 0;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const [w, a] of [[cs * .32, .08 + sol * .1], [cs * .12, .25 + sol * .2], [2.5, .9]]) { ctx.strokeStyle = rgba(P.acc, a); ctx.lineWidth = w; ctx.beginPath(); this.pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1] + Math.sin(this.t * 20 + i) * .3) : ctx.moveTo(p[0], p[1])); ctx.stroke(); }
+    ctx.restore();
+    // source lamp
+    const [sx, sy] = this.cc(L.src[0], L.src[1]); glow(sx, sy, cs * 1.2, P.acc, .8); ctx.fillStyle = rgba(mix(P.acc, [255, 255, 255], .5)); ctx.beginPath(); ctx.arc(sx, sy, cs * .2, 0, TAU); ctx.fill(); Light.add(sx, sy, cs * 3, 1);
+    // targets (glass prisms)
+    L.tg.forEach((t, i) => { const [x, y] = this.cc(t[0], t[1]), on = this.lit.has(i); ctx.fillStyle = on ? rgba(mix(P.acc, [255, 255, 255], .4), .9) : 'rgba(160,190,200,.25)'; ctx.beginPath(); ctx.moveTo(x, y - cs * .28); ctx.lineTo(x + cs * .24, y + cs * .2); ctx.lineTo(x - cs * .24, y + cs * .2); ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(220,250,255,.6)'; ctx.lineWidth = 1; ctx.stroke(); if (on) { glow(x, y, cs * 1.1, P.acc, .7); Light.add(x, y, cs * 2.2, 1); } });
+    // mirrors
+    for (const m of this.mir) { const [x, y] = this.cc(m.c, m.r); ctx.save(); ctx.translate(x, y); ctx.fillStyle = 'rgba(90,70,40,.9)'; ctx.beginPath(); ctx.arc(0, 0, cs * .36, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(210,170,100,.6)'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.rotate(m.rot); ctx.fillStyle = 'rgba(220,245,255,.95)'; ctx.fillRect(-cs * .36, -2.5, cs * .72, 5); ctx.fillStyle = 'rgba(40,30,20,.9)'; ctx.fillRect(-cs * .36, 2.5, cs * .72, 2); ctx.restore(); }
+    // level dots
+    for (let i = 0; i < MLEVELS.length; i++) { ctx.fillStyle = i < this.k || (i === this.k && this.solved) ? rgba(P.acc, .95) : 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.arc(VW / 2 + (i - 1) * 22, this.oy - 30, 5, 0, TAU); ctx.fill(); }
+    if (sol) { flashA = Math.max(flashA, 0); glow(VW / 2, VH / 2, VW * sol, P.acc, .15 * sol); }
+    drawParticles(); Light.render(P.dark + .1, P.ink); drawVignette(.9);
+  }
+}
+
+/* ---------- 4b. Tiles: the true memory ---------- */
+class TilesGame {
+  constructor() { this.n = 3; this.t = 0; this.done = false; this.solvedT = 0; this.rot = []; this.ang = []; const r = seeded(Date.now() & 0xffff); let zeros; do { this.rot = []; zeros = 0; for (let i = 0; i < 9; i++) { const v = (r() * 4) | 0; this.rot.push(v); if (!v) zeros++; } } while (zeros > 3); this.ang = this.rot.map(v => v * Math.PI / 2); this.pic = this.paint(600); }
+  paint(s) {
+    const c = document.createElement('canvas'); c.width = c.height = s; const g = c.getContext('2d');
+    const sky = g.createLinearGradient(0, 0, 0, s * .62); sky.addColorStop(0, '#6b3e4a'); sky.addColorStop(1, '#f2b27a'); g.fillStyle = sky; g.fillRect(0, 0, s, s * .62);
+    const sg = g.createRadialGradient(s * .68, s * .5, 4, s * .68, s * .5, s * .5); sg.addColorStop(0, 'rgba(255,240,200,1)'); sg.addColorStop(.12, 'rgba(255,220,160,.9)'); sg.addColorStop(1, 'rgba(255,200,140,0)'); g.fillStyle = sg; g.fillRect(0, 0, s, s);
+    g.fillStyle = 'rgba(255,235,215,.55)'; for (const c of [[.15, .14, .1], [.24, .12, .07], [.08, .16, .06], [.82, .1, .08], [.9, .13, .06]]) { g.beginPath(); g.ellipse(s * c[0], s * c[1], s * c[2], s * c[2] * .4, 0, 0, TAU); g.fill(); }
+    g.strokeStyle = '#3a2430'; g.lineWidth = s * .006; for (const b of [[.45, .18], [.52, .23], [.4, .26], [.3, .38]]) { g.beginPath(); g.moveTo(s * b[0] - s * .025, s * b[1]); g.quadraticCurveTo(s * b[0] - s * .012, s * b[1] - s * .015, s * b[0], s * b[1]); g.quadraticCurveTo(s * b[0] + s * .012, s * b[1] - s * .015, s * b[0] + s * .025, s * b[1]); g.stroke(); }
+    g.fillStyle = '#3a2a3a'; g.fillRect(0, s * .62, s, s * .38);
+    g.fillStyle = '#2a1e2a'; g.beginPath(); g.moveTo(s * .7, s * .62); g.quadraticCurveTo(s * .85, s * .5, s, s * .55); g.lineTo(s, s * .62); g.fill();
+    for (let i = 0; i < 14; i++) { g.fillStyle = `rgba(255,210,160,${.5 - i * .03})`; g.fillRect(s * .68 - (20 + i * 9), s * .63 + i * i * 1.4, (20 + i * 9) * 2, 3); }
+    // boat
+    g.fillStyle = '#20140f'; g.beginPath(); g.moveTo(s * .12, s * .66); g.quadraticCurveTo(s * .2, s * .78, s * .45, s * .78); g.quadraticCurveTo(s * .7, s * .78, s * .82, s * .64); g.quadraticCurveTo(s * .45, s * .71, s * .12, s * .66); g.fill();
+    // mother (big) & child (small) — mother's hand open, hovering over the child's hands on the oars
+    g.fillStyle = '#2a3448'; g.beginPath(); g.ellipse(s * .36, s * .6, s * .07, s * .1, 0, 0, TAU); g.fill(); g.fillStyle = '#c98f6b'; g.beginPath(); g.arc(s * .37, s * .46, s * .045, 0, TAU); g.fill(); g.fillStyle = '#1a1214'; g.beginPath(); g.arc(s * .36, s * .445, s * .047, Math.PI * .9, Math.PI * 2.05); g.fill();
+    g.fillStyle = '#4a74b0'; g.fillRect(s * .3, s * .5, s * .14, s * .025);
+    g.fillStyle = '#2c3c50'; g.beginPath(); g.ellipse(s * .52, s * .66, s * .045, s * .06, 0, 0, TAU); g.fill(); g.fillStyle = '#c98f6b'; g.beginPath(); g.arc(s * .53, s * .575, s * .03, 0, TAU); g.fill(); g.fillStyle = '#d6583a'; g.fillRect(s * .49, s * .6, s * .08, s * .015);
+    g.strokeStyle = '#2a1c14'; g.lineWidth = s * .012; g.beginPath(); g.moveTo(s * .55, s * .64); g.lineTo(s * .7, s * .86); g.stroke();
+    g.strokeStyle = '#c98f6b'; g.lineWidth = s * .014; g.lineCap = 'round'; g.beginPath(); g.moveTo(s * .41, s * .56); g.quadraticCurveTo(s * .48, s * .55, s * .53, s * .6); g.stroke();
+    g.fillStyle = '#c98f6b'; for (let i = 0; i < 4; i++) { g.save(); g.translate(s * .535, s * .6); g.rotate(-.9 + i * .35); g.fillRect(0, -s * .004, s * .028, s * .008); g.restore(); }
+    // lantern on the stern
+    g.strokeStyle = '#20140f'; g.lineWidth = s * .008; g.beginPath(); g.moveTo(s * .16, s * .66); g.lineTo(s * .14, s * .42); g.lineTo(s * .2, s * .42); g.stroke();
+    const lg = g.createRadialGradient(s * .2, s * .46, 1, s * .2, s * .46, s * .08); lg.addColorStop(0, 'rgba(255,230,170,1)'); lg.addColorStop(1, 'rgba(255,200,120,0)'); g.fillStyle = lg; g.fillRect(s * .1, s * .36, s * .2, s * .2);
+    return c;
+  }
+  resize() { this.sz = Math.min(VW * .86, VH * .56); this.ox = (VW - this.sz) / 2; this.oy = VH * .44 - this.sz / 2; }
+  down(x, y) {
+    if (this.solvedT) return; const ts = this.sz / this.n, c = Math.floor((x - this.ox) / ts), r = Math.floor((y - this.oy) / ts);
+    if (c < 0 || r < 0 || c >= this.n || r >= this.n) return; const i = r * this.n + c; this.rot[i] = (this.rot[i] + 1) % 4; sfx('click'); sfx('line', 72 + i);
+    if (this.rot.every(v => v === 0)) { this.solvedT = .001; sfx('win'); }
+  }
+  update(dt) { this.t += dt; for (let i = 0; i < 9; i++) { let tgt = this.rot[i] * Math.PI / 2; if (this.rot[i] === 0 && this.ang[i] > Math.PI) tgt = TAU; this.ang[i] = damp(this.ang[i], tgt, 14, dt); if (this.rot[i] === 0 && Math.abs(this.ang[i] - TAU) < .01) this.ang[i] = 0; } if (this.solvedT) { this.solvedT += dt; if (this.solvedT > 3) this.done = true; } }
+  draw() {
+    const g = ctx.createRadialGradient(VW / 2, VH * .45, 10, VW / 2, VH * .45, Math.max(VW, VH)); g.addColorStop(0, rgba(mix(P.bot, P.ink, .4))); g.addColorStop(1, rgba(P.ink)); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+    const ts = this.sz / this.n, s = this.pic.width / this.n, gap = this.solvedT ? Math.max(0, 3 - this.solvedT * 3) : 3;
+    glow(VW / 2, VH * .44, this.sz * .9, P.acc, .15 + (this.solvedT ? Math.min(1, this.solvedT) * .3 : 0));
+    for (let r = 0; r < this.n; r++) for (let c = 0; c < this.n; c++) {
+      const i = r * this.n + c, x = this.ox + c * ts + ts / 2, y = this.oy + r * ts + ts / 2;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(this.ang[i]); ctx.drawImage(this.pic, c * s, r * s, s, s, -ts / 2 + gap / 2, -ts / 2 + gap / 2, ts - gap, ts - gap);
+      if (this.rot[i] === 0 && !this.solvedT) { ctx.strokeStyle = 'rgba(255,230,180,.25)'; ctx.lineWidth = 1; ctx.strokeRect(-ts / 2 + 2, -ts / 2 + 2, ts - 4, ts - 4); }
+      ctx.restore();
+    }
+    if (this.solvedT) { ctx.strokeStyle = `rgba(255,230,180,${Math.min(.8, this.solvedT)})`; ctx.lineWidth = 2; ctx.strokeRect(this.ox - 6, this.oy - 6, this.sz + 12, this.sz + 12); }
+    drawParticles(); drawVignette(.9);
+  }
+}
+
+/* ---------- Vignettes: the living shore ---------- */
+class Vignette {
+  constructor(kind, good) { this.kind = kind; this.good = good; this.t = 0; this.done = false; }
+  resize() { this.gy = VH * .72; this.s = Math.min(1.4, VH / 600, VW / 340); }
+  update(dt) { this.t += dt; if (Math.random() < dt * 5) motes(1, this.good ? P.acc : P.fog, [0, 0, VW, VH]); }
+  draw() {
+    const gy = this.gy, s = this.s, cx = VW / 2, good = this.good, k = this.kind;
+    if (k === 'bakery') {
+      const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, rgba(mix(P.bot, P.ink, .5))); g.addColorStop(1, rgba(P.ink)); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+      ctx.fillStyle = 'rgba(255,150,60,.85)'; ctx.beginPath(); ctx.arc(cx + 120 * s, gy - 70 * s, 50 * s, Math.PI, 0); ctx.lineTo(cx + 170 * s, gy - 20 * s); ctx.lineTo(cx + 70 * s, gy - 20 * s); ctx.fill(); glow(cx + 120 * s, gy - 60 * s, 160 * s, [255, 140, 60], .5); Light.add(cx + 120 * s, gy - 60 * s, 300 * s, 1);
+      ctx.fillStyle = 'rgba(90,60,40,.95)'; ctx.fillRect(cx - 150 * s, gy - 30 * s, 220 * s, 10 * s);
+      drawPerson(cx - 60 * s, gy + 40 * s, s * 1.2, { pose: 'knead', col: good ? [255, 190, 120] : [170, 150, 140], a: .95, hat: 'baker' });
+      ctx.fillStyle = '#f2dfc0'; const tear = good ? 0 : Math.min(1, this.t / 4); ctx.beginPath(); ctx.ellipse(cx - 30 * s - tear * 10, gy - 36 * s, 26 * s, 10 * s, 0, 0, TAU); ctx.fill(); if (!good) { ctx.fillStyle = rgba(P.ink); ctx.beginPath(); ctx.ellipse(cx - 30 * s, gy - 36 * s, 6 * s * tear, 8 * s * tear, 0, 0, TAU); ctx.fill(); }
+      if (good) drawPerson(cx - 150 * s, gy + 40 * s, s * 1.2, { kind: 'child', pose: 'wave', col: [255, 220, 160], a: .9 });
+    } else if (k === 'roof') {
+      drawSky(gy, { stars: 1 }); ctx.fillStyle = rgba(P.ink); ctx.fillRect(0, gy, VW, VH - gy);
+      if (good) { const pts = CONST[0].pts.map(p => [cx - 140 * s + p[0] * 220 * s, 40 * s + p[1] * 200 * s]); ctx.strokeStyle = 'rgba(200,225,255,.6)'; ctx.lineWidth = 1.4; for (const e of CONST[0].e) { ctx.beginPath(); ctx.moveTo(...pts[e[0]]); ctx.lineTo(...pts[e[1]]); ctx.stroke(); } for (const p of pts) glow(p[0], p[1], 14, [200, 220, 255], .8); }
+      drawPerson(cx + 20 * s, gy, s * 1.2, { pose: good ? 'point' : 'stand', hat: 'scarf', col: good ? [180, 210, 255] : [140, 140, 160], a: .95 });
+      drawPerson(cx + 70 * s, gy, s * 1.2, { kind: 'child', pose: good ? 'point' : 'stand', col: [210, 220, 255], a: .9, face: -1 });
+    } else if (k === 'hill') {
+      drawSky(gy, { sun: .7, sunX: VW * .8, sunY: VH * .2 }); ctx.fillStyle = rgba(mix([90, 130, 60], P.ink, .3)); ctx.fillRect(0, gy, VW, VH - gy);
+      const kx = good ? cx + 120 * s : cx + 120 * s + this.t * 50, ky = good ? 120 * s - Math.min(60, this.t * 10) : 120 * s - this.t * 30;
+      const hands = drawPerson(cx - 60 * s, gy, s * 1.2, { pose: 'kite', col: good ? [200, 235, 150] : [150, 160, 140], a: .95 });
+      if (good || this.t < 1.2) { ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(hands[0][0], hands[0][1]); ctx.quadraticCurveTo(cx, gy - 40 * s, kx, ky); ctx.stroke(); }
+      ctx.save(); ctx.translate(kx, ky); ctx.rotate(good ? Math.sin(this.t * 2) * .1 : this.t * 2); ctx.fillStyle = '#e85a4a'; ctx.beginPath(); ctx.moveTo(0, -22 * s); ctx.lineTo(15 * s, 0); ctx.lineTo(0, 22 * s); ctx.lineTo(-14 * s, 0); ctx.fill(); ctx.restore();
+      drawPerson(cx - 10 * s, gy, s * 1.2, { kind: 'child', pose: good ? 'kite' : 'stand', col: [255, 225, 140], a: .9 });
+    } else if (k === 'mother') {
+      ctx.drawImage(TILE_PIC || (TILE_PIC = new TilesGame().pic), (VW - Math.min(VW, VH) * .9) / 2, VH * .44 - Math.min(VW, VH) * .45, Math.min(VW, VH) * .9, Math.min(VW, VH) * .9);
+      glow(VW / 2, VH * .4, VW * .6, P.acc, .2 + Math.sin(this.t) * .05);
+    }
+    // peephole of fog: the living world seen from the sea
+    const r = Math.min(VW, VH) * .62, g2 = ctx.createRadialGradient(cx, VH * .45, r * .55, cx, VH * .45, r * 1.15);
+    g2.addColorStop(0, C('fog', 0)); g2.addColorStop(1, C('fog', .95)); ctx.fillStyle = g2; ctx.fillRect(0, 0, VW, VH);
+    drawParticles(); Light.render(P.dark * .5, P.ink); drawVignette(.8);
+  }
+}
+let TILE_PIC = null;
+
+/* ---------- black stage (for title cards) ---------- */
+class Blank { constructor(col) { this.col = col || [0, 0, 0]; } draw() { ctx.fillStyle = rgba(this.col); ctx.fillRect(0, 0, VW, VH); drawParticles(); } update(dt) { if (Math.random() < dt * 3) motes(1, [255, 200, 140], [0, VH * .3, VW, VH]); } }
+/* =====================================================================
+   Story director — prologue, five chapters, four endings
+   ===================================================================== */
+const Rn = () => Save.d.run;
+function checkpoint(ch, cp) { const r = Rn(); if (!r) return; r.ch = ch; r.cp = cp; Save.write(); }
+async function enter(s, mood, mus, amb, t = 1.4) {
+  if (Fade.a < .99) await fadeOut(.9);
+  setScene(s); setMood(mood, .01); if (mus) AU.setMusic(mus); if (amb) AU.setAmb(amb, 2.5);
+  await wait(.15); await fadeIn(t);
+}
+const CHAPTERS = [
+  [['تمهيد', 'PROLOGUE'], ['البحر الذي لا اسم له', 'The Sea With No Name']],
+  [['الفصل الأول', 'CHAPTER I'], ['رائحة الخبز', 'The Smell of Bread']],
+  [['الفصل الثاني', 'CHAPTER II'], ['خريطة للسماء', 'A Map of the Sky']],
+  [['الفصل الثالث', 'CHAPTER III'], ['الخيط', 'The String']],
+  [['الفصل الرابع', 'CHAPTER IV'], ['المنارة', 'The Lighthouse']],
+  [['الفصل الخامس', 'CHAPTER V'], ['الشاطئ البعيد', 'The Far Shore']],
+];
+async function chapterCard(i, sub) {
+  if (Fade.a < .99) await fadeOut(1.2);
+  setScene(new Blank()); Fade.a = 0; Fade.to = 0;
+  const c = CHAPTERS[i]; sfx('chime', 69); await card(c[0], c[1], sub || '', 2.6);
+}
+const BOAT_LINES = [
+  ['إن وجدتِ هذه، فأنتِ ما زلتِ تبحرين.', 'If you found this, you are still sailing.'],
+  ['لا بأس. أنا أيضًا أبحرتُ طويلًا قبل أن أتعلّم.', "That's all right. I sailed a long time before I learned, too."],
+  ['الذكريات ليست شيئًا نملكه. إنها شيءٌ نمرّره.', "Memories aren't something we own. They're something we pass on."],
+  ['أنا لستُ في الفانوس. أنا في الطريقة التي تمسكين بها المجداف.', "I am not in the lantern. I am in the way you hold an oar."],
+  ['والآن… عودي إلى البيت. واتركي الضوء مضاءً.', 'Now... go home. And leave the light on.'],
+];
+function collectBoat(i) {
+  const r = Rn(); if (!r) return;
+  if (!r.boats.includes(i)) r.boats.push(i);
+  if (!Save.d.boatsEver.includes(i)) Save.d.boatsEver.push(i);
+  Save.write(); sfx('boat');
+  toast(tr(['قارب ورقيّ ', 'Paper boat ']) + r.boats.length + '/5 — «' + tr(BOAT_LINES[i]) + '»', 7);
+  for (let k = 0; k < 16; k++) emit({ x: VW / 2 + rnd(-60, 60), y: 40, vx: rnd(-40, 40), vy: rnd(10, 60), life: 1.5, size: 2, col: [255, 250, 230] });
+}
+const MOTHER_TAPS = [
+  ['أنا هنا يا أمي.', "I'm here, Mama."], ['هل تشعرين بالدفء؟', 'Are you warm enough?'], ['لن أترككِ هنا وحدك.', "I won't leave you out here alone."],
+  ['ما زلتُ أتذكّر صوتك. تقريبًا.', 'I still remember your voice. Almost.'], ['انظري، فانوسٌ آخر في الأفق.', 'Look, another lantern on the horizon.'],
+];
+const MOTHER_TAPS2 = [['من أنتِ حقًّا؟', 'Who are you, really?'], ['أنا آسفة.', "I'm sorry."], ['ما زلتُ أحبّكِ. هذا لم يتغيّر.', "I still love you. That hasn't changed."]];
+let lastMotherTap = 0;
+function motherTalk(sea, phase2) { sea.onMother = () => { if (TIME - lastMotherTap < 6) return; lastMotherTap = TIME; whisper(pick(phase2 ? MOTHER_TAPS2 : MOTHER_TAPS), 4, 'nour'); }; }
+const takenCount = () => ['baker', 'huda', 'tamer'].filter(k => Rn().sparks[k] === 'taken').length;
+const motherLight = () => .42 + takenCount() * .17;
+async function rowTo(sea, beats) {
+  for (const b of beats) { await until(() => sea.p >= b[0]); if (b[1]) whisper(b[1], b[2] || 6, b[3] === undefined ? 'nour' : b[3]); if (b[4]) b[4](); }
+  await until(() => sea.arrived); await wait(.6);
+}
+async function pickUp(sea, col, line) {
+  sea.arrivedTaken = true; sea.passenger = col; sfx('chime', 72); sfx('whoosh');
+  if (line) await say('nour', line);
+  hint(['المس الفانوس لتدخل ذكراه', 'Touch the lantern to enter its memory']);
+  let go = false; sea.onPassenger = () => { go = true; }; await until(() => go); hint(null);
+  sfx('spark'); sfx('whoosh'); await fadeOut(1.6, col.map(v => v * .9));
+}
+async function walkHint(w) { hint(['المس مكانًا لتمشي إليه، والأشياء المضيئة لتتفحّصها', 'Tap to walk. Tap glowing things to look closer.'], 7); }
+
+/* ---------- spark choice (chapters 1–3) ---------- */
+async function sparkScene(id, col, mood, mus, tempt, takeLine, freeLine, goLine) {
+  const sea = new SeaScene({ len: 400, passenger: col, motherLit: motherLight(), stars: mood === 'stars' ? 1 : 0, sun: mood === 'wind' ? .6 : 0, souls: 1, fogA: .45 });
+  sea.canRow = false; sea.arrived = true; motherTalk(sea);
+  await enter(sea, mood, mus, { ocean: .55, wind: mood === 'wind' ? .12 : .04, fire: 0 }, 1.6);
+  await wait(.8);
+  for (const l of tempt) await say(l[0], l[1]);
+  const sp = sea.sparkChoice(col);
+  hint(['اسحب الشرارة إلى فانوس أمّك… أو ارفعها نحو السماء', "Drag the spark into your mother's lantern... or lift it to the sky"]);
+  await until(() => sp.result); hint(null);
+  Rn().sparks[id] = sp.result; Save.write();
+  await wait(1);
+  if (sp.result === 'taken') { for (const l of takeLine) await say(l[0], l[1]); }
+  else { for (const l of freeLine) await say(l[0], l[1]); }
+  sea.releasePassenger(); await wait(1.5);
+  await say('nour', goLine); await wait(2.5);
+  return sea;
+}
+
+/* =================== PROLOGUE =================== */
+async function prologue(cp) {
+  setScene(new Blank()); Fade.a = 0; Fade.to = 0;
+  AU.setAmb({ ocean: .3, wind: .05, rain: 0, fire: 0 }, 3); AU.setMusic('fog', .3);
+  await wait(1);
+  await card('', ['في البحر الذي لا اسم له،', 'On the sea with no name,'], ['لا تغرب الشمس، ولا تشرق.', 'the sun neither sets nor rises.'], 2.4);
+  await card('', ['هناك قاربٌ واحد.', 'There is one boat.'], ['وفتاةٌ واحدة، تجدّف.', 'And one girl, rowing.'], 2);
+  await chapterCard(0);
+  const sea = new SeaScene({ len: 3100, dest: 'lantern', destCol: LCOL.baker, fogA: .75 });
+  sea.paper = { wx: 1350, id: 0 }; sea.onPaper = () => collectBoat(0); motherTalk(sea);
+  Fade.a = 1; await enter(sea, 'fog', 'fog', { ocean: .6, wind: .08 }, 2.5);
+  hint(['اسحب إصبعك على الشاشة لتجدّف', 'Swipe across the screen to row']);
+  await until(() => sea.p > .08); hint(null);
+  await rowTo(sea, [
+    [.12, ['صباح الخير يا أمي. أو مساء الخير… يصعب أن أعرف هنا.', "Good morning, Mama. Or good evening... it's hard to tell out here."], 6],
+    [.28, null, 0, null, () => hint(['المس نور، أو الفانوس، أو الماء… كل شيء هنا يشعر بك', 'Touch Nour, the lantern, the water... everything here feels you'], 6)],
+    [.42, ['سأجد لكِ ضوءًا أكثر اليوم. أعدك.', "I'll find you more light today. I promise."], 6],
+    [.62, ['كلّهم يذهبون إلى الشاطئ البعيد في النهاية.', 'They all go to the far shore, in the end.'], 5],
+    [.72, ['كلّهم… إلا أنتِ.', 'All of them... except you.'], 5],
+    [.86, ['هناك. فانوسٌ جديد.', 'There. A new lantern.'], 4],
+  ]);
+  await pickUp(sea, LCOL.baker, ['واحدٌ آخر. مرحبًا أيّها الغريب… لنرَ من كنت.', "Another one. Hello, stranger... let's see who you were."]);
+  checkpoint(1, 0);
+}
+
+/* =================== CHAPTER I — bread =================== */
+async function ch1(cp) {
+  if (cp <= 0) {
+    await chapterCard(1);
+    const w = new WalkScene({
+      world: 'bakery', width: 1720, startX: 120, wind: 10,
+      ghosts: [{ x: 1190, pose: 'knead', kind: 'old', hat: 'baker', col: [255, 170, 90], s: 1.15, face: -1 }],
+      boat: { x: 1010, dy: 10 }, onBoat: () => collectBoat(1),
+      items: [
+        { x: 400, y: -95, draw: (x, y) => { ctx.fillStyle = 'rgba(70,45,35,.95)'; roundRect(x - 16, y - 8, 32, 20, 3); ctx.fill(); ctx.fillStyle = 'rgba(255,200,120,.8)'; ctx.fillRect(x - 10, y - 3, 12, 3); ctx.beginPath(); ctx.arc(x + 9, y + 4, 4, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(40,30,25,.9)'; ctx.fillRect(x - 22, y + 12, 44, 4); }, on: async () => { await say('narr', ['مذياعٌ على حافّة النافذة، مضبوطٌ إلى الأبد على إذاعة الصباح. مؤشّره ممسوح عند نقطة واحدة.', 'A radio on the windowsill, tuned forever to the morning station. Its dial is worn smooth at one spot.']); } },
+        { x: 700, y: -40, on: async () => { await say('narr', ['بصمة يدٍ صغيرة على كيس الطحين. أصغر من أن تكون يده.', 'A small handprint on the flour sack. Too small to be his.']); } },
+        { x: 1200, y: -150, on: async () => { await say('narr', ['الفرن أقدم من الشارع. كان يكلّمه كلّ فجر كما يُكلَّم صديقٌ عنيد.', 'The oven is older than the street. Every dawn he spoke to it like a stubborn friend.']); await say('saleem', ['اصحُ يا عجوز. الأولاد جائعون.', 'Wake up, old man. The children are hungry.']); } },
+        { x: 1385, y: -205, on: async () => { await say('narr', ['اللافتة كانت تقول «سليم وابنه». شطب أحدهم «ابنه» وكتب بخطّ طفل: «وحفيده».', "The sign used to read SALEEM & SON. Someone crossed out SON and wrote, in a child's letters: GRANDSON."]); await say('nour', ['ابنه… لم يعد هنا. أمّا الحفيد فبقي.', 'The son... is gone. The grandson stayed.']); } },
+        { x: 1515, y: -60, exit: true, r: 70, on: async () => { await say('nour', ['كان يحبّ أحدًا كثيرًا. تشمّ ذلك في الهواء.', 'He loved someone very much. You can smell it in the air.']); } },
+      ],
+    });
+    await enter(w, 'bakery', 'bakery', { ocean: 0, wind: .03, fire: .06 }, 2);
+    await walkHint(w);
+    await until(() => w.done); hint(null);
+    checkpoint(1, 1);
+  }
+  if (cp <= 1) {
+    const g = new KneadGame();
+    await enter(g, 'bakery', 'bakery', { fire: .1, ocean: 0 });
+    await say('saleem', ['على مهلك يا يزن. العجين مثل الناس: إن ضغطتَه بقوّة، قاومك.', 'Slowly, Yazan. Dough is like people: push too hard, and it pushes back.']);
+    hint(['المس الشاشة حين تلامس الحلقةُ العجين', 'Tap when the ring meets the dough']);
+    let warned = false;
+    await until(() => { if (g.misses >= 3 && !warned) { warned = true; whisper(['لا تستعجل. انتظره.', "Don't rush it. Wait for it."], 4, 'saleem'); } return g.done; });
+    hint(null); await wait(1.2);
+    await say('saleem', ['هكذا. الآن يتنفّس.', 'There. Now it breathes.']);
+    checkpoint(1, 2);
+  }
+  if (cp <= 2) {
+    const g = new WindowsGame();
+    await enter(g, 'dawn', 'dawn', { fire: 0, wind: .05 });
+    await say('narr', ['قبل أن يستيقظ الحيّ، كان يحمل الخبز إلى البيوت النائمة، بيتًا بيتًا، بالترتيب نفسه منذ أربعين سنة.', 'Before the street woke, he carried bread to the sleeping houses, one by one, in the same order for forty years.']);
+    hint(['شاهد الترتيب، ثم أعده', 'Watch the order, then repeat it']);
+    await until(() => g.done); hint(null); await wait(1.5);
+    await say('saleem', ['والرغيف الأخير دائمًا لك يا يزن. لا تخبر جدّتك.', "And the last loaf is always yours, Yazan. Don't tell your grandmother."]);
+    checkpoint(1, 3);
+  }
+  if (cp <= 3) {
+    await sparkScene('baker', LCOL.baker, 'dawn', 'fog',
+      [['narr', ['حين تنطفئ الذكرى، تبقى منها شرارة. دافئة. تفوح منها رائحة الخبز.', 'When a memory ends, a spark remains. Warm. It smells of bread.']],
+      ['nour', ['شرارة واحدة فقط. لديه ضوء كثير… لن يفتقدها.', "Just one spark. He has so much light... he won't miss it."]],
+      ['nour', ['وأمّي تبرد.', 'And Mama is getting cold.']]],
+      [['nour', ['أرأيتِ؟ صرتِ أدفأ.', "See? You're warmer already."]]],
+      [['nour', ['…في المرّة القادمة يا أمي.', '...Next time, Mama.']]],
+      ['اذهب. التيّار يعرف الطريق.', 'Go on. The current knows the way.']);
+    checkpoint(2, 0);
+  }
+}
+
+/* =================== CHAPTER II — the sky =================== */
+async function ch2(cp) {
+  if (cp <= 0) {
+    await chapterCard(2);
+    const sea = new SeaScene({ len: 3000, dest: 'reeds', destCol: LCOL.huda, stars: 1, motherLit: motherLight(), fogA: .4 });
+    motherTalk(sea);
+    await enter(sea, 'stars', 'stars', { ocean: .5, wind: .05, fire: 0 }, 2.2);
+    await rowTo(sea, [
+      [.1, ['كانت أمي تقول إن الضباب مجرّد بحر يحلم.', 'Mama used to say the fog is just the sea, dreaming.']],
+      [.3, ['قالت أشياء كثيرة. أرتّبها في رأسي كي لا يسقط منها شيء.', "She said a lot of things. I keep them in order, so none of them fall out."]],
+      [.55, ['أحيانًا أنسى أيّها قالتْه هي… وأيّها قلتُه أنا عنها.', 'Sometimes I forget which ones she said... and which ones I said for her.']],
+      [.8, ['هناك، بين القصب. ضوءٌ أزرق.', 'There, in the reeds. A blue light.']],
+    ]);
+    await pickUp(sea, LCOL.huda, ['ضوؤك بارد… كأنه جاء من بعيد جدًّا.', "Your light is cold... as if it came from very far away."]);
+    checkpoint(2, 1);
+  }
+  if (cp <= 1) {
+    const w = new WalkScene({
+      world: 'roof', width: 1800, startX: 120, wind: 14,
+      ghosts: [{ x: 1650, pose: 'point', hat: 'scarf', col: [170, 205, 255], s: 1.1, face: -1 }],
+      boat: { x: 1500, dy: -160 }, onBoat: () => collectBoat(2),
+      items: [
+        { x: 500, y: -70, on: async () => { await say('narr', ['تلسكوبٌ نحاسيّ، مثنيّ قليلًا، ولامع من جهةٍ واحدة فقط: الجهة التي كانت تلمسها.', 'A brass telescope, slightly dented, polished on one side only: the side she touched.']); } },
+        { x: 700, y: -40, draw: (x, y) => { ctx.fillStyle = 'rgba(60,50,60,.95)'; ctx.fillRect(x - 14, y + 4, 28, 36); ctx.fillStyle = 'rgba(210,190,150,.95)'; ctx.beginPath(); ctx.ellipse(x, y - 2, 10, 8, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(210,190,150,.95)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 9, y - 2); ctx.lineTo(x + 16, y - 8); ctx.stroke(); if (Math.random() < .05) emit({ x: x + 16, y: y - 10, vx: rnd(-4, 4), vy: -14, life: 2, size: 3, col: [230, 230, 240], a: .3, add: false }); }, on: async () => { await say('narr', ['إبريقٌ على موقد صغير، ما زال دافئًا. كوبان، أحدهما بمقبض مكسور لم يرمه أحد.', 'A kettle on a small stove, still warm. Two cups. One has a broken handle that nobody threw away.']); } },
+        { x: 900, y: -45, on: async () => { sfx('page'); await say('narr', ['دفترٌ كلّ صفحاته خرائط للسماء. لا نجمة فيه تحمل اسمها الحقيقيّ.', 'A notebook. Every page is a map of the sky. Not one star has its real name.']); } },
+        { x: 1250, y: -100, on: async () => { await say('narr', ['فستان طفلة على حبل الغسيل. نُشر ليجفّ… ولم يُجمَع.', "A child's dress on the line. Hung out to dry... and never brought in."]); await say('nour', ['أين ذهبت الطفلة؟', 'Where did the child go?']); } },
+        { x: 1650, y: -90, exit: true, r: 70, on: async () => { await say('huda', ['الأسماء الرسميّة للغرباء يا ميساء. نحن نسمّي النجوم باسم ما نحبّ.', 'Official names are for strangers, Maysa. We name the stars after what we love.']); await say('huda', ['وحين أسافر، انظري إلى الأعلى. سأكون في الخريطة نفسها.', "And when I'm away, look up. I'll be on the same map."]); } },
+      ],
+    });
+    await enter(w, 'stars', 'stars', { ocean: 0, wind: .06 }, 2);
+    await walkHint(w);
+    await until(() => w.done); hint(null);
+    checkpoint(2, 2);
+  }
+  if (cp <= 2) {
+    const g = new StarsGame();
+    await enter(g, 'stars', 'stars', { wind: .04 });
+    hint(['اسحب من نجمة إلى نجمة لترسم الكوكبة', 'Drag from star to star to draw the constellation'], 8);
+    const L = [['huda', ['هذا «الإبريق». لأمّي، كانت تغلي الشاي في منتصف الليل لتراها معي.', "That's the Kettle. For my mother, who boiled tea at midnight to watch them with me."]],
+      ['huda', ['وهذه «الأرجوحة». تلك التي علّقها أبوكِ مائلة… ولم يصلحها أبدًا.', 'And that is the Swing. The one your father hung crooked... and never fixed.']],
+      ['huda', ['وهذه أنتِ. كي لا تضيعي أبدًا.', "And this one is you. So you're never lost."]]];
+    await until(() => { if (g.complete > 1.2 && !g['s' + g.k]) { g['s' + g.k] = 1; whisper(L[g.k][1], 6, 'huda'); } return g.done; });
+    await wait(1.5);
+    checkpoint(2, 3);
+  }
+  if (cp <= 3) {
+    const sea = await sparkScene('huda', LCOL.huda, 'stars', 'stars',
+      [['nour', ['أمّي أيضًا أحبّت النجوم.', 'Mama loved the stars too.']], ['nour', ['هذه… مكانها معها.', 'This one... belongs with her.']]],
+      [['nour', ['ها أنتِ تلمعين مثل سماء كاملة.', "There. You shine like a whole sky."]]],
+      [['nour', ['…سماؤها. ليست سمائي.', "...Her sky. Not mine."]]],
+      ['اذهبي يا هدى. ابنتك تنظر إلى الأعلى.', 'Go, Huda. Your daughter is looking up.']);
+    // the lantern speaks — in someone else's voice
+    sea.motherPulse = 1; sfx('hum'); await wait(1.2);
+    const s = Rn().sparks;
+    await say('lantern', s.baker === 'taken' ? ['…على مهلك… العجين مثل الناس…', '...slowly... dough is like people...'] : ['…الباب الأخضر… الباب الأخضر…', '...the green door... the green door...']);
+    await say('nour', ['أمي؟ لم تقولي هذا من قبل.', "Mama? You've never said that before."]);
+    await wait(1);
+    checkpoint(3, 0);
+  }
+}
+
+/* =================== CHAPTER III — the string, and the twist =================== */
+async function ch3(cp) {
+  if (cp <= 0) {
+    await chapterCard(3);
+    const sea = new SeaScene({ len: 2900, dest: 'kite', destCol: LCOL.tamer, sun: .7, motherLit: motherLight(), wind: 60, fogA: .25 });
+    motherTalk(sea);
+    await enter(sea, 'wind', 'wind', { ocean: .5, wind: .2 }, 2.2);
+    await rowTo(sea, [
+      [.12, ['صارت تتكلّم أكثر.', "She's talking more."]],
+      [.3, ['قريبًا ستتذكّر اسمي.', "Soon she'll remember my name."]],
+      [.55, ['الريح اليوم قويّة… كأنها تشدّني إلى الوراء.', 'The wind is strong today... as if it is pulling me back.']],
+      [.82, ['فانوسٌ عالقٌ في خيط طائرة ورقيّة.', 'A lantern, tangled in a kite string.']],
+    ]);
+    await pickUp(sea, LCOL.tamer, ['أنتَ صغير… ضوءك يركض.', "You're small... your light runs."]);
+    checkpoint(3, 1);
+  }
+  if (cp <= 1) {
+    const w = new WalkScene({
+      world: 'hill', width: 1800, startX: 120, wind: 60,
+      ghosts: [{ x: 1640, pose: 'stand', col: [200, 230, 160], s: 1.1, face: -1 }, { x: 1600, pose: 'kite', kind: 'child', col: [255, 225, 140], s: 1.1 }],
+      boat: { x: 1370, dy: -4 }, onBoat: () => collectBoat(3),
+      items: [
+        { x: 480, y: -30, on: async () => { await say('narr', ['زوجان من الأحذية في العشب. واحدٌ كبير وواحدٌ صغير. صاحباهما يركضان حافيين.', 'Two pairs of shoes in the grass. One too big, one too small. Their owners run barefoot.']); } },
+        { x: 1080, y: -30, draw: (x, y) => { ctx.strokeStyle = 'rgba(40,40,50,.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x - 20, y + 14, 14, 0, TAU); ctx.moveTo(x + 34, y + 14); ctx.arc(x + 20, y + 14, 14, 0, TAU); ctx.moveTo(x - 20, y + 14); ctx.lineTo(x - 2, y - 6); ctx.lineTo(x + 20, y + 14); ctx.moveTo(x - 2, y - 6); ctx.lineTo(x + 14, y - 8); ctx.moveTo(x - 8, y - 10); ctx.lineTo(x + 2, y - 10); ctx.stroke(); ctx.fillStyle = 'rgba(200,80,70,.9)'; ctx.fillRect(x + 10, y - 14, 9, 5); }, on: async () => { await say('narr', ['درّاجة، مقعدها مخفوض إلى آخره، ومقعدٌ صغير ثانٍ مربوطٌ بالمقود بحبل غسيل.', 'A bicycle with its seat lowered all the way, and a second small seat tied to the handlebars with washing line.']); } },
+        { x: 860, y: -40, on: async () => { await say('narr', ['صنع الطائرة من مظلّة مكسورة وجريدة قديمة. ولم يعترف أبدًا أنه لم يكن يعرف كيف.', "He built the kite from a broken umbrella and an old newspaper. He never admitted he didn't know how."]); } },
+        { x: 1300, y: -230, r: 80, on: async () => { await say('narr', ['ثلاث طائرات عالقة في الشجرة. المحاولات الثلاث الأولى.', 'Three kites caught in the tree. The first three tries.']); await say('nour', ['ولم يستسلما.', "And they didn't give up."]); } },
+        { x: 1620, y: -80, exit: true, r: 80, on: async () => { await say('father', ['حين تشدّ الريح يا تامر، لا تشدّ أنت.', "When the wind pulls, Tamer, don't pull back."]); await say('father', ['أعطِها خيطًا.', 'Give it string.']); } },
+      ],
+    });
+    await enter(w, 'wind', 'wind', { ocean: 0, wind: .28 }, 2);
+    await walkHint(w);
+    await until(() => w.done); hint(null);
+    checkpoint(3, 2);
+  }
+  if (cp <= 2) {
+    const g = new KiteGame(62);
+    await enter(g, 'wind', 'wind', { wind: .35 });
+    hint(['ضع إصبعك على الشاشة وحرّكه لتوجّه الطائرة. اجمع الشرائط، وتفادَ الطيور', 'Hold and move to steer the kite. Catch ribbons, avoid birds'], 8);
+    await until(() => g.t > 16); whisper(['أعلى يا أبي! أعلى!', 'Higher, Baba! Higher!'], 4, 'tamer');
+    await until(() => g.t > 32); whisper(['لا تشدّ! أعطِها خيطًا.', "Don't pull! Give it string."], 4, 'father');
+    await until(() => g.done); hint(null); await wait(1);
+    await say('father', ['أرأيت؟ تُرخي قليلًا… فتصعد.', 'See? You let go a little... and it climbs.']);
+    checkpoint(3, 3);
+  }
+  if (cp <= 3) {
+    const sea = await sparkScene('tamer', LCOL.tamer, 'wind', 'wind',
+      [['nour', ['ثلاث شرارات، وستعود كما كانت.', "Three sparks, and she'll be who she was."]], ['nour', ['أعدك يا أمي. هذه الأخيرة.', 'I promise, Mama. This is the last one.']]],
+      [['nour', ['هيّا يا أمي. تكلّمي.', 'Come on, Mama. Speak.']]],
+      [['nour', ['…أعطِها خيطًا.', '...Give it string.']]],
+      ['طِرْ يا تامر.', 'Fly, Tamer.']);
+    checkpoint(3, 4); cp = 4;
+    await twist(sea);
+  }
+  if (cp <= 4) { await glimpses(); checkpoint(4, 0); }
+}
+async function twist(sea) {
+  const s = Rn().sparks;
+  sea.patch = .4; sea.motherPulse = 1; setMood('bruise', 4); AU.setMusic('bruise', .2); AU.setAmb({ wind: .1, ocean: .4 }, 3); sfx('voices'); shake(5);
+  await wait(2);
+  const V = [];
+  if (s.baker === 'taken') V.push(['…على مهلك يا يزن…', '...slowly, Yazan...']);
+  if (s.huda === 'taken') V.push(['…كي لا تضيعي أبدًا…', "...so you're never lost..."]);
+  if (s.tamer === 'taken') V.push(['…أعطِها خيطًا…', '...give it string...']);
+  V.push(['…الباب الأخضر، الباب الأخضر…', '...the green door, the green door...']);
+  V.push(['…ضحكة أخي تحت المطر…', '...my brother, laughing in the rain...']);
+  V.push(['…رائحة البرتقال في يد جدّتي…', "...oranges on my grandmother's hands..."]);
+  for (const v of V) { await say('voices', v); sea.patch = Math.min(1, sea.patch + .12); sfx('voices'); shake(3); }
+  await say('nour', ['توقّفي. أمّي… قولي اسمي.', 'Stop. Mama... say my name.']);
+  AU.musicVol(.05, 1.5); await wait(2.2);
+  await say('lantern', ['…أيّ اسم؟', '...whose name?']);
+  sfx('heart'); await wait(.9); sfx('heart'); shake(8); flash(.4, [255, 90, 80]);
+  AU.musicVol(.38, 3);
+  await say('nour', ['هذه ليست أصواتكِ.', "These aren't your voices."]);
+  await say('nour', ['لم تكن أبدًا أصواتكِ.', 'They never were.']);
+  await say('narr', ['الضباب ينشقّ قليلًا. ومن خلاله، لأوّل مرّة، ترى نور الشاطئ الآخر: شاطئ الأحياء.', 'The fog tears open. Through it, for the first time, Nour sees the other shore: the shore of the living.']);
+}
+async function glimpses() {
+  const s = Rn().sparks;
+  AU.setMusic('bruise', .2);
+  const scenes = [
+    ['bakery', s.baker !== 'taken', s.baker === 'taken'
+      ? [['narr', ['بعد سنوات، عند الفجر، في مخبزٍ رائحته لم تتغيّر.', 'Years later, at dawn, in a bakery that smells the same.']], ['yazan', ['كان جدّي يقول شيئًا عن العجين…', 'Grandpa used to say something about dough...']], ['yazan', ['…لا أذكر. مجرّد خبز، على ما أظن.', "...I can't remember. It's just bread, I suppose."]], ['narr', ['يضغط بقوّة. فيتمزّق العجين.', 'He presses too hard. The dough tears.']]]
+      : [['narr', ['بعد سنوات، عند الفجر، في مخبزٍ رائحته لم تتغيّر.', 'Years later, at dawn, in a bakery that smells the same.']], ['yazan', ['على مهلك. العجين مثل الناس.', 'Slowly. Dough is like people.']], ['yazan', ['جدّك الكبير كان يقولها كلّ صباح. كلّ صباح، دون أن يملّ.', 'Your great-grandfather said it every morning. Every single morning.']]]],
+    ['roof', s.huda !== 'taken', s.huda === 'taken'
+      ? [['maysa', ['إنها مجرّد نجوم يا حبيبتي. لا أحد يسمّيها.', "They're just stars, habibti. Nobody names them."]], ['narr', ['تنظر ميساء إلى الأعلى طويلًا، كمن نسي سبب صعوده إلى السطح.', 'Maysa looks up for a long time, like someone who forgot why she climbed to the roof.']]]
+      : [['maysa', ['تلك «الإبريق». وتلك «الأرجوحة».', "That one's the Kettle. And that's the Swing."]], ['maysa', ['وتلك… تلك أنا. جدّتك سمّتها.', 'And that one... that one is me. Your grandmother named it.']]]],
+    ['hill', s.tamer !== 'taken', s.tamer === 'taken'
+      ? [['narr', ['تشدّ الريح، فيشدّ تامر. ينقطع الخيط.', 'The wind pulls, and Tamer pulls back. The string snaps.']], ['narr', ['لا يعرف لماذا يؤلمه صدره.', "He doesn't know why his chest hurts."]]]
+      : [['tamer', ['لا تشدّ. أعطِها خيطًا.', "Don't pull. Give it string."]], ['tamer', ['انظر… إنها تصعد.', 'Look... it climbs.']]]],
+  ];
+  for (const [kind, good, L] of scenes) {
+    const v = new Vignette(kind, good);
+    await enter(v, good ? 'home' : 'bruise', null, null, 1.6);
+    for (const l of L) await say(l[0], l[1]);
+    await wait(1);
+  }
+  const sea = new SeaScene({ len: 300, motherLit: motherLight(), patch: 1, fogA: .7, sad: true }); sea.canRow = false; sea.arrived = true; sea.o.sad = true;
+  await enter(sea, 'bruise', 'bruise', { ocean: .5 }, 2);
+  if (takenCount() > 0) await say('nour', ['كلّ شرارة أخذتُها… كانت صباحًا توقّف أحدهم عن تذكّره.', 'Every spark I took... was a morning someone stopped remembering.']);
+  else await say('nour', ['لم آخذ شيئًا اليوم. لكنّ الفانوس كان ممتلئًا قبل اليوم بكثير.', 'I took nothing today. But the lantern was full long before today.']);
+  await say('nour', ['عشر سنوات من الفوانيس. كم صباحًا سرقت؟', 'Ten years of lanterns. How many mornings did I steal?']);
+  await say('nour', ['وأين أنتِ يا أمّي، بين كلّ هذه الأصوات؟', 'And where are you, Mama, in all these voices?']);
+  await wait(1);
+}
+
+/* =================== CHAPTER IV — the lighthouse =================== */
+async function ch4(cp) {
+  const OLD = [{ id: 'o1', col: [255, 150, 170] }, { id: 'o2', col: [255, 230, 150] }, { id: 'o3', col: [150, 230, 220] }];
+  if (cp <= 0) {
+    await chapterCard(4);
+    const sea = new SeaScene({ len: 2800, dest: 'lighthouse', motherLit: motherLight(), patch: 1, fogA: .6, sad: true });
+    motherTalk(sea, true);
+    await enter(sea, 'bruise', 'bruise', { ocean: .6, wind: .1 }, 2);
+    await rowTo(sea, [
+      [.12, ['أمّي كانت ستعرف ما يجب فعله.', 'Mama would know what to do.']],
+      [.3, ['لكنّ أمّي… هي بالضبط من لا أستطيع سؤاله.', 'But Mama... is exactly who I cannot ask.'], 6, 'nour', () => setMood('teal', 10)],
+      [.6, ['المنارة. لم تُضأ منذ جئت.', "The lighthouse. It hasn't been lit since I came."]],
+    ]);
+    await say('nour', ['ربّما لأنّ أحدًا لم يصعد إليها.', 'Maybe because no one climbed it.']);
+    checkpoint(4, 1);
+  }
+  if (cp <= 1) {
+    const w = new WalkScene({
+      world: 'lighthouse', width: 1600, startX: 110, wind: 6,
+      boat: { x: 950, dy: -112 }, onBoat: () => collectBoat(4),
+      items: [
+        { x: 400, y: -60, on: async () => { sfx('page'); await say('narr', ['سجلّ العبّارة. يتغيّر الخطّ في منتصفه: أوّلًا خطّ أمّي، ثمّ خطّي.', "The ferry log. The handwriting changes halfway: first Mama's, then mine."]); await say('nour', ['كانت هي العبّارة قبلي. تحمل الفوانيس… ثمّ تتركها تذهب.', 'She was the ferry before me. She carried the lanterns... and then let them go.']); } },
+        { x: 600, y: -150, draw: (x, y) => { ctx.strokeStyle = 'rgba(30,24,20,.95)'; ctx.lineWidth = 2; for (let i = -3; i <= 3; i++) { const hx = x + i * 16, sw = i === 1 ? Math.sin(TIME * 2.2) * .35 : 0; ctx.beginPath(); ctx.moveTo(hx, y - 10); ctx.lineTo(hx, y); ctx.stroke(); if (i === 1) { ctx.save(); ctx.translate(hx, y); ctx.rotate(sw); ctx.beginPath(); ctx.arc(0, 4, 3, 0, TAU); ctx.moveTo(0, 7); ctx.lineTo(0, 20); ctx.stroke(); ctx.restore(); } } }, on: async () => { await say('narr', ['خطاطيف فوانيس على الحائط. العشرات. كلّها فارغة… إلا واحدًا ما زال يتأرجح، كأنّ أحدًا رفع عنه فانوسًا للتوّ.', 'Lantern hooks along the wall. Dozens. All empty... except one, still swinging, as if someone had just lifted a lantern from it.']); await say('nour', ['هذا خطّافي أنا. من هنا أخذتُها.', 'That one is mine. That is where I took her from.']); } },
+        { x: 800, y: -110, on: async () => { await say('narr', ['معطفها. ما زال يحتفظ بشكل كتفيها.', 'Her coat. It still holds the shape of her shoulders.']); } },
+        { x: 1150, y: -55, on: async () => { await say('narr', ['رسمٌ بالطبشور، منخفض على الحائط، بطول طفلة: قارب، وامرأة طويلة، وفتاة صغيرة.', "A chalk drawing, low on the wall, at a child's height: a boat, a tall woman, a small girl."]); await say('narr', ['الفتاة هي من تمسك المجدافين.', 'The girl is the one holding the oars.']); } },
+        { x: 1450, y: -120, exit: true, r: 80, on: async () => { await say('nour', ['إن أضأتُها، سأرى كلّ شيء.', "If I light it, I'll see everything."]); await say('nour', ['حتى ما لا أريد رؤيته.', "Even what I don't want to."]); } },
+      ],
+    });
+    await enter(w, 'teal', 'teal', { ocean: .2, wind: .12 }, 2);
+    await walkHint(w);
+    await until(() => w.done); hint(null);
+    checkpoint(4, 2);
+  }
+  if (cp <= 2) {
+    const g = new MirrorGame();
+    await enter(g, 'teal', 'teal', { wind: .1 });
+    hint(['المس المرايا لتديرها، ووجّه الضوء إلى كلّ قطعة زجاج', 'Tap mirrors to turn them. Guide the light to every glass prism'], 9);
+    await until(() => g.done); hint(null); await wait(.5);
+    checkpoint(4, 3);
+  }
+  if (cp <= 3) {
+    const r = Rn();
+    const sea = new SeaScene({ len: 300, dest: 'lighthouse', motherLit: motherLight(), patch: 1, fogA: .3 });
+    sea.canRow = false; sea.arrived = true; sea.bx = 160; sea.lhLit = 0; motherTalk(sea, true);
+    await enter(sea, 'teal', 'teal', { ocean: .5, wind: .08 }, 1.6);
+    sfx('ignite'); for (let i = 0; i <= 30; i++) { sea.lhLit = i / 30; await wait(.05); }
+    flash(.5, [230, 250, 255]); AU.setMusic('teal', .6);
+    await say('narr', ['لأوّل مرّة منذ عشر سنوات، يرى البحرُ الذي لا اسم له نفسه.', 'For the first time in ten years, the sea with no name can see itself.']);
+    await say('narr', ['وفي ضوء المنارة، يظهر ما في فانوسها: شرارات كثيرة، لا واحدة منها لها.', "And in the lighthouse's light, the lantern shows what it holds: many sparks, and not one of them hers."]);
+    await say('nour', ['الضوء يعرف الطريق إلى شاطئ الأحياء. يستطيع أن يحملها إلى أصحابها.', 'The light knows the way to the living shore. It can carry them home.']);
+    const list = OLD.slice();
+    for (const k of ['baker', 'huda', 'tamer']) if (r.sparks[k] === 'taken') list.push({ id: k, col: LCOL[k] });
+    sea.returnSparks(list);
+    hint(['اسحب الشرارات إلى الأعلى لتعيدها… أو اتركها حيث هي', 'Drag sparks upward to send them home... or leave them be']);
+    const watcher = until(() => sea.sparks.every(s => s.state === 'gone'));
+    const btn = choose([['انتهيت', "I'm done"]]);
+    await Promise.race([watcher, btn]);
+    UI.choice.innerHTML = ''; choiceState = null; hint(null);
+    let all = true;
+    for (const s of sea.sparks) { if (s.state === 'gone') r.returned[s.id] = true; else all = false; }
+    Save.write(); await wait(1.5);
+    sea.patch = all ? 0 : .5;
+    if (all) await say('nour', ['اذهبي كلّكِ. عودي إلى صباحاتك.', 'Go, all of you. Go back to your mornings.']);
+    else await say('nour', ['ليس بعد… لا أستطيع أن أتركها كلّها.', "Not yet... I can't let all of them go."]);
+    await wait(1);
+    await say('narr', ['تبقى في قلب الفانوس شرارة واحدة. صغيرة. أخفت من كلّ ما أخذت.', 'One spark is left at the heart of the lantern. Small. Dimmer than everything she took.']);
+    await say('nour', ['هذه… هذه لكِ.', 'This one... this one is yours.']);
+    checkpoint(4, 4);
+  }
+  if (cp <= 4) {
+    const g = new TilesGame();
+    await enter(g, 'home', 'home', { ocean: .2, wind: 0 }, 2);
+    hint(['المس القطع لتديرها، وأعد الذكرى كما كانت', 'Tap the pieces to turn them. Make the memory whole'], 8);
+    await until(() => g.done); hint(null);
+    const v = new Vignette('mother', true);
+    await enter(v, 'home', 'home', null, 1.4);
+    await lines([
+      ['mother', ['تمسكين المجدافين بقوّة يا نور.', 'You hold the oars too tight, Nour.']],
+      ['mother', ['البحر ليس شيئًا تصارعينه. افتحي يدك قليلًا، ودعيه يحملك.', "The sea isn't something to fight. Open your hand a little, and let it carry you."]],
+      ['nour', ['وإن أفلتُّ؟', 'And if I let go?']],
+      ['mother', ['ستتعلّمين أنّ ما نحبّه لا يغرق. إنه يطفو.', "You'll learn that what we love doesn't sink. It floats."]],
+      ['mother', ['وحين يحين دوري، جدّفي بي إلى الشاطئ البعيد…', "And when it's my turn, row me to the far shore..."]],
+      ['mother', ['ثمّ عودي إلى البيت.', '...and then go home.']],
+    ]);
+    await wait(1);
+    await say('nour', ['لم أعد إلى البيت يا أمّي.', "I didn't go home, Mama."]);
+    await say('nour', ['بقيتُ هنا عشر سنوات، أصنعكِ من ذكريات الآخرين.', "I stayed out here ten years, building you out of other people's memories."]);
+    await say('nour', ['كي لا أضطرّ إلى وداعكِ.', "So I'd never have to say goodbye."]);
+    checkpoint(5, 0);
+  }
+}
+
+/* =================== CHAPTER V — the far shore =================== */
+async function ch5(cp) {
+  await chapterCard(5);
+  const r = Rn(), unret = ['o1', 'o2', 'o3', 'baker', 'huda', 'tamer'].filter(k => (k[0] === 'o' || r.sparks[k] === 'taken') && !r.returned[k]);
+  const sea = new SeaScene({ len: 3800, dest: 'shore', storm: 1, motherLit: .55, patch: unret.length ? .5 : 0, fogA: .5, wind: 90 });
+  motherTalk(sea, true);
+  await enter(sea, 'storm', 'storm', { ocean: .9, wind: .35, rain: .3 }, 2);
+  await say('nour', ['الشاطئ البعيد خلف العاصفة. كان دائمًا هناك.', 'The far shore is past the storm. It always was.']);
+  hint(['جدّف بالسحب. وحين تقترب موجة: اضغط مطوّلًا لتثبت', 'Swipe to row. When a wave comes: press and hold to brace'], 9);
+  await rowTo(sea, [
+    [.22, ['تمسّكي يا أمّي!', 'Hold on, Mama!']],
+    [.45, ['لا… أنا من تتمسّك. عشر سنوات وأنا أتمسّك.', "No... I'm the one holding on. Ten years of holding on."]],
+    [.7, ['أرى الضوء.', 'I see the light.'], 6, 'nour', () => { AU.setAmb({ rain: .1, wind: .2 }, 6); }],
+    [.86, null, 0, null, () => { setMood('shore', 6); AU.setMusic('shore', .4); AU.setAmb({ rain: 0, wind: .08, ocean: .5 }, 6); sea.o.storm = 0; sea.waves.length = 0; }],
+  ]);
+  sea.o.storm = 0; sea.waves.length = 0;
+  await wait(1.5);
+  await say('nour', ['هنا يا أمّي. هذا هو الشاطئ.', 'Here, Mama. This is the shore.']);
+  sea.startFinal(); sfx('hum');
+  await wait(1.2);
+  let hinted = false; const t0 = TIME;
+  await until(() => { if (!hinted && TIME - t0 > 6) { hinted = true; hint(['احتضنيها… أو افتحي يدك', 'Hold her close... or open your hand']); } return !!sea.final.result; });
+  hint(null);
+  const res = sea.final.result;
+  let end;
+  if (res === 'keep') end = 'patch';
+  else if (unret.length) end = 'dawn';
+  else if (r.boats.length >= 5) end = 'folded';
+  else end = 'open';
+  await ending(end, sea, unret);
+}
+
+/* =================== ENDINGS =================== */
+const ENDINGS = {
+  open: { name: ['اليد المفتوحة', 'The Open Hand'], desc: ['أفلتت نور، وعادت إلى البيت.', 'Nour let go, and went home.'], hintL: ['افتحي يدك… ولا تتركي شيئًا خلفك.', 'Open your hand, and leave nothing behind.'] },
+  dawn: { name: ['فجرٌ لم يكتمل', 'An Unfinished Dawn'], desc: ['ذهبت الأم، وبقيت بعض الشرارات تائهة.', 'Mother went; some sparks stayed lost.'], hintL: ['أفلتيها… لكن ليس كلّ شيء.', 'Let her go... but not everything.'] },
+  patch: { name: ['فانوسٌ من غرباء', 'A Lantern of Strangers'], desc: ['لم تُفلت نور أبدًا.', 'Nour never let go.'], hintL: ['لا تُفلتي أبدًا.', 'Never let go.'] },
+  folded: { name: ['ما طوته أمّي', 'What Mother Folded'], desc: ['النهاية الخفيّة: رسالة من خمسة قوارب.', 'The hidden ending: a letter in five boats.'], hintL: ['تركت أمّكِ شيئًا في كلّ ذكرى. ابحثي جيدًا.', 'Your mother left something in every memory. Look closely.'] },
+};
+async function ending(end, sea, unret) {
+  if (end === 'patch') {
+    sea.patch = 1; setMood('patch', 5); AU.setMusic('patch', .4); sfx('voices');
+    await say('nour', ['لا. ليس بعد.', 'No. Not yet.']);
+    await say('nour', ['ليس أبدًا.', 'Not ever.']);
+    await say('voices', ['…على مهلك… كي لا تضيعي… الباب الأخضر…', "...slowly... so you're never lost... the green door..."]);
+    sea.final = null; sea.inHands = 1; sea.o.auto = -30; sea.o.dest = null;
+    await wait(2);
+    await say('narr', ['واستدار القارب عائدًا إلى الضباب.', 'And the boat turned back into the fog.']);
+    await say('narr', ['يقول البحّارة إنّهم في بعض الليالي يسمعون فتاةً تغنّي بمئة صوت.', 'Sailors say that on some nights they hear a girl singing in a hundred voices.']);
+    await say('narr', ['ليس بينها صوتها.', 'None of them her own.']);
+  } else {
+    // release
+    AU.setMusic(end === 'dawn' ? 'shore' : 'end', .6); sfx('free');
+    await wait(1.5);
+    await say('mother', ['هكذا يا صغيرتي. افتحي يدك.', "That's it, little one. Open your hand."]);
+    const fr = sea.final; sea.ascend = { x: fr.x, y: fr.y, t: 0 }; sea.final = null; sea.inHands = 0; sea.noMother = true;
+    for (let i = 0; i < 60; i++) emit({ x: rnd(0, VW), y: rnd(sea.hz, VH), vx: rnd(-20, 20), vy: rnd(-90, -40), life: rnd(3, 6), size: rnd(1.5, 3), col: pick(SOUL_COLS), a: .9 });
+    if (end === 'dawn') {
+      setMood('fog', 8);
+      await say('narr', ['ذهبت أمّها. خفّ الضباب، لكنّه لم ينقشع.', "Her mother went. The fog thinned, but it didn't lift."]);
+      const names = { baker: ['خبّازٌ يعجن بقسوة', 'a baker who kneads too hard'], huda: ['امرأةٌ لا تعرف أسماء النجوم', "a woman who doesn't know the stars' names"], tamer: ['رجلٌ يشدّ حين تشدّ الريح', 'a man who pulls when the wind pulls'] };
+      const lost = unret.filter(k => names[k]).map(k => tr(names[k]));
+      await say('narr', ['بعض الشرارات لم تجد طريقها، فبقيت تتلألأ على الماء المظلم.', 'Some sparks never found their way, and stayed glittering on the dark water.']);
+      if (lost.length) await say('narr', [(LANG === 'ar' ? 'وفي مكانٍ ما، ما زال هناك ' : 'Somewhere, there is still ') + lost.join(LANG === 'ar' ? '، و' : ', and ') + (LANG === 'ar' ? '.' : '.'), null]);
+      sea.o.auto = 12; sea.o.dest = null;
+      await say('narr', ['لم تعد نور إلى البيت.', 'Nour never went home.']);
+      await say('narr', ['لكنّها، بعد ذلك اليوم، لم تأخذ شيئًا. أبدًا.', 'But after that day, she never took anything again.']);
+    } else {
+      setMood('end', 7);
+      await say('narr', ['صعد الفانوس، وتبعته ألف شرارة إلى بيوتها.', 'The lantern rose, and a thousand sparks followed it home.']);
+      await say('narr', ['في مكانٍ ما، خبّازٌ يعجن على مهله. امرأةٌ تسمّي نجمة. رجلٌ يعطي الريح خيطًا.', 'Somewhere, a baker kneads slowly. A woman names a star. A man gives the wind some string.']);
+      // row home
+      const home = new SeaScene({ len: 900, dest: 'town', sun: 1, sunX: VW * .75, sunY: 50, motherLit: 0, fogA: .2, souls: .4, wind: 20 });
+      home.o.auto = 0; home.canRow = true; home.motherLit = 0; home.noMother = true;
+      await enter(home, 'end', 'end', { ocean: .5, wind: .05, rain: 0 }, 2.4);
+      hint(['جدّفي إلى البيت', 'Row home'], 5);
+      await until(() => home.arrived); hint(null);
+      await say('narr', ['ربطت نور القارب، ولم تنظر خلفها.', 'Nour tied the boat, and did not look back.']);
+      await say('narr', ['كان ذلك أصعب شيء فعلته… وأسهله.', 'It was the hardest thing she ever did... and the easiest.']);
+      if (end === 'folded') {
+        await say('narr', ['عند الرصيف، طفت إليها خمسة قوارب ورقيّة.', 'At the pier, five paper boats drifted to her.']);
+        setScene(new Blank([20, 14, 12])); AU.setMusic('home', .5);
+        for (const l of BOAT_LINES) await card('', l, '', 1.6);
+        await say('mother', ['كنتُ أطويها ليومٍ لن تحتاجيني فيه.', "I folded them for the day you wouldn't need me."]);
+        await say('mother', ['انظري. لقد جاء.', 'Look. It came.']);
+        await say('narr', ['وفي القارب الأخير، شرارة صغيرة دافئة: ضحكتها الأولى. احتفظت بها أمّها طوال هذا الوقت.', 'And in the last boat, one small warm spark: her own first laugh. Her mother had kept it all along.']);
+      }
+    }
+  }
+  await wait(1.5);
+  if (!Save.d.endings.includes(end)) Save.d.endings.push(end);
+  Save.d.run = null; Save.write();
+  await fadeOut(3);
+  setScene(new Blank()); Fade.a = 0; Fade.to = 0; AU.setMusic('fog', .3);
+  await card(['النهاية', 'THE END'], ENDINGS[end].name, (LANG === 'ar' ? 'النهايات المكتشفة: ' : 'Endings found: ') + Save.d.endings.length + ' / 4', 3.5);
+  await card('', ['ما تبقّى من نور', 'What Remains of Light'], ['لكلّ من حمل فانوسًا أطول ممّا ينبغي.', 'For everyone who carried a lantern longer than they should have.'], 3.5);
+  await fadeOut(1.2);
+  showMenu();
+}
+
+/* =================== run / menu / pause =================== */
+const CH = [prologue, ch1, ch2, ch3, ch4, ch5];
+async function runStory() {
+  const r = Rn(); if (!r) return showMenu();
+  UI.pbtn.classList.remove('hide');
+  try {
+    for (let ch = r.ch; ch < CH.length; ch++) { const cp = ch === Rn().ch ? Rn().cp : 0; await CH[ch](cp); }
+  } catch (e) { if (e !== ABORT) { console.error(e); } }
+}
+function applyLang() {
+  LANG = Save.d.lang; document.body.classList.toggle('en', LANG === 'en');
+  document.documentElement.dir = LANG === 'ar' ? 'rtl' : 'ltr'; document.documentElement.lang = LANG;
+  $('mtitle').textContent = tr(['ما تبقّى من نور', 'What Remains of Light']);
+  $('msub').textContent = LANG === 'ar' ? 'WHAT REMAINS OF LIGHT' : 'ما تبقّى من نور';
+  const run = Save.d.run;
+  $('bcont').textContent = tr(['متابعة', 'Continue']) + (run ? ' — ' + tr(CHAPTERS[run.ch][1]) : '');
+  $('bcont').disabled = !run;
+  $('bnew').textContent = tr(['رحلة جديدة', 'New Journey']);
+  $('bend').textContent = tr(['النهايات', 'Endings']) + ` (${Save.d.endings.length}/4)`;
+  $('blang').textContent = LANG === 'ar' ? 'English' : 'العربية';
+  $('bsnd').textContent = Save.d.sound ? tr(['الصوت: يعمل', 'Sound: on']) : tr(['الصوت: مغلق', 'Sound: off']);
+  $('mfoot').textContent = tr(['يُفضَّل اللعب بسمّاعات • نحو ٣٥ دقيقة • يُحفظ تقدّمك تلقائيًّا', 'Best with headphones • about 35 minutes • progress saves automatically']);
+  $('ptitle').textContent = tr(['استراحة', 'Paused']); $('presume').textContent = tr(['متابعة', 'Resume']); $('plang').textContent = LANG === 'ar' ? 'English' : 'العربية';
+  $('psnd').textContent = $('bsnd').textContent; $('pmenu').textContent = tr(['القائمة الرئيسية', 'Main menu']);
+  $('gtitle').textContent = tr(['النهايات', 'Endings']); $('gclose').textContent = tr(['رجوع', 'Back']);
+  $('ctitle').textContent = tr(['رحلة جديدة؟', 'New journey?']); $('ctext').textContent = tr(['سيُمحى تقدّمك الحاليّ. النهايات المكتشفة تبقى.', 'Your current progress will be erased. Endings you found are kept.']);
+  $('cyes').textContent = tr(['ابدأ من جديد', 'Start over']); $('cno').textContent = tr(['إلغاء', 'Cancel']);
+  $('tapstart').textContent = tr(['المس للبدء', 'Touch to begin']);
+}
+let menuSea = null;
+function showMenu() {
+  RUN++; abortUI(); paused = false; UI.pbtn.classList.add('hide'); $('pause').classList.add('hide');
+  menuSea = new SeaScene({ menu: true, souls: 1, fogA: .6, motherLit: .7, dest: null });
+  setScene(menuSea); setMood('fog', .01); AU.setMusic('fog', .35); AU.setAmb({ ocean: .5, wind: .06, rain: 0, fire: 0 }, 2);
+  Fade.a = 1; fadeTo(0, 2.5).catch(() => { });
+  applyLang();
+  const m = $('menu'); m.classList.remove('hide'); requestAnimationFrame(() => m.classList.add('show'));
+}
+function hideMenu() { $('tapstart').classList.remove('show'); const m = $('menu'); m.classList.remove('show'); setTimeout(() => m.classList.add('hide'), 600); }
+function startRun(fresh) {
+  AU.init(); sfx('click');
+  if (fresh || !Save.d.run) Save.newRun();
+  hideMenu(); RUN++;
+  (async () => { try { await fadeOut(1.6); } catch (e) { return; } runStory(); })();
+}
+$('bcont').onclick = () => startRun(false);
+$('bnew').onclick = () => { sfx('click'); if (Save.d.run) { const c = $('confirm'); c.classList.remove('hide'); requestAnimationFrame(() => c.classList.add('show')); } else startRun(true); };
+$('cyes').onclick = () => { $('confirm').classList.add('hide'); $('confirm').classList.remove('show'); startRun(true); };
+$('cno').onclick = () => { sfx('click'); $('confirm').classList.add('hide'); $('confirm').classList.remove('show'); };
+$('bend').onclick = () => {
+  sfx('click'); const L = $('glist'); L.innerHTML = '';
+  for (const k of ['open', 'dawn', 'patch', 'folded']) { const e = ENDINGS[k], got = Save.d.endings.includes(k); const d = document.createElement('div'); d.className = 'end' + (got ? '' : ' locked'); d.innerHTML = '<b></b><span></span>'; d.querySelector('b').textContent = got ? tr(e.name) : '؟؟؟'.replace(/؟/g, LANG === 'ar' ? '؟' : '?'); d.querySelector('span').textContent = got ? tr(e.desc) : tr(e.hintL); L.appendChild(d); }
+  const b = document.createElement('div'); b.className = 'end'; b.innerHTML = '<b></b><span></span>'; b.querySelector('b').textContent = tr(['قوارب ورقيّة', 'Paper boats']) + ' ' + Save.d.boatsEver.length + '/5'; b.querySelector('span').textContent = Save.d.boatsEver.length ? Save.d.boatsEver.slice().sort().map(i => '«' + tr(BOAT_LINES[i]) + '»').join(' ') : tr(['لم تجد أيّ قارب بعد.', 'None found yet.']); L.appendChild(b);
+  const g = $('gallery'); g.classList.remove('hide'); requestAnimationFrame(() => g.classList.add('show'));
+};
+$('gclose').onclick = () => { sfx('click'); $('gallery').classList.add('hide'); $('gallery').classList.remove('show'); };
+const toggleLang = () => { Save.d.lang = Save.d.lang === 'ar' ? 'en' : 'ar'; Save.write(); applyLang(); sfx('click'); };
+const toggleSnd = () => { AU.init(); AU.setOn(!Save.d.sound); applyLang(); sfx('click'); };
+$('blang').onclick = toggleLang; $('bsnd').onclick = toggleSnd; $('plang').onclick = toggleLang; $('psnd').onclick = toggleSnd;
+UI.pbtn.onclick = () => { sfx('click'); paused = true; AU.musicVol(.12, .5); const p = $('pause'); p.classList.remove('hide'); requestAnimationFrame(() => p.classList.add('show')); };
+$('presume').onclick = () => { sfx('click'); paused = false; AU.musicVol(.38, .8); $('pause').classList.add('hide'); $('pause').classList.remove('show'); };
+$('pmenu').onclick = () => { sfx('click'); AU.musicVol(.38, .8); $('pause').classList.add('hide'); $('pause').classList.remove('show'); showMenu(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden && !UI.pbtn.classList.contains('hide') && !paused) UI.pbtn.onclick(); if (AU.c) { if (document.hidden) AU.c.suspend(); else AU.c.resume(); } });
+
+/* =================== loading =================== */
+class Loading {
+  constructor() { this.t = 0; this.k = 0; this.ready = false; }
+  update(dt) { this.t += dt; this.k = Math.min(1, this.k + dt / 2.6); if (this.k >= 1 && !this.ready) { this.ready = true; $('tapstart').classList.add('show'); } if (Math.random() < dt * 8) emit({ x: VW / 2 + rnd(-30, 30), y: VH * .5, vx: rnd(-10, 10), vy: rnd(-40, -15), life: rnd(2, 4), size: rnd(1, 2.2), col: [255, 196, 120] }); }
+  draw() {
+    ctx.fillStyle = '#05080b'; ctx.fillRect(0, 0, VW, VH);
+    const e = easeOut(this.k);
+    drawLantern(VW / 2, VH * .46, Math.min(3, VH / 260), { col: LCOL.mother, lit: e, wrap: true });
+    drawParticles();
+    ctx.fillStyle = 'rgba(243,199,122,.15)'; ctx.fillRect(VW / 2 - 70, VH * .66, 140, 1.5); ctx.fillStyle = 'rgba(243,199,122,.85)'; ctx.fillRect(VW / 2 - 70, VH * .66, 140 * e, 1.5);
+    ctx.fillStyle = `rgba(244,239,230,${.4 + e * .5})`; ctx.textAlign = 'center'; ctx.font = `${Math.round(Math.min(34, VW / 11))}px ${LANG === 'ar' ? '"Noto Naskh Arabic","Amiri",serif' : 'Georgia,serif'}`;
+    ctx.fillText(tr(['ما تبقّى من نور', 'What Remains of Light']), VW / 2, VH * .74); ctx.textAlign = 'start';
+    drawVignette(1);
+  }
+  tap() { if (!this.ready) return; AU.init(); sfx('chime', 76); $('tapstart').classList.remove('show'); showMenu(); }
+}
+
+/* =================== boot =================== */
+applyLang(); resize();
+Fade.a = 0; Fade.to = 0;
+setScene(new Loading());
+requestAnimationFrame(frame);
+
+</script>
+</body>
+</html>
